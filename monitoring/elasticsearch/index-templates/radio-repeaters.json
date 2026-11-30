@@ -1,0 +1,17 @@
+{
+  "index_patterns": [
+    "radio-repeaters"
+  ],
+  "priority": 200,
+  "version": 1,
+  "_meta": {
+    "managed_by": "radiomoni",
+    "description": "RadioMoni repeater list (radio-repeaters). Settings only: the fields stay dynamic, the repeater search uses their .keyword sub-fields."
+  },
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0
+    }
+  }
+}

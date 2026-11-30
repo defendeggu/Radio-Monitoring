@@ -11,7 +11,7 @@ Filebeat (Container-Logs) ──────────────────
 Metricbeat (Host/Container/ES) ─────────────────────────► metricbeat-*
 ```
 
-Alle Indizes sind Tagesindizes (`…-YYYY.MM.dd`) mit 1 Shard und 0 Replikas (Single-Node).
+Alle Indizes sind Tagesindizes (`…-YYYY.MM.dd`) mit 1 Shard und 0 Replikas (Single-Node), ausser `radio-repeaters` und `radio-aprsplaces-current`.
 
 ## Templates und Aufbewahrung
 
@@ -22,6 +22,7 @@ Alle Indizes sind Tagesindizes (`…-YYYY.MM.dd`) mit 1 Shard und 0 Replikas (Si
 - Das Alter zählt ab dem Datum im Indexnamen (`index.lifecycle.parse_origination_date`), nicht ab dem Tag, an dem der Index angelegt wurde. Daten, die später nachkommen (Abgleich mit aprs-stats, aprs.fi-Import, Tracks älterer Tage), verschwinden also 90 Tage nach ihrem eigenen Datum aus Kibana. In aprs-stats selbst bleiben sie. Für Indizes älterer Versionen setzt das Skript das Datum nachträglich.
 - Metricbeat schreibt in einen einzigen Data Stream `metricbeat-radiomoni`; ILM beginnt jeden Tag einen neuen Backing-Index. Die täglichen Data Streams bis 5.9 (`metricbeat-2026.11.20` …) hatten keine Aufbewahrung; das Skript löscht die, die älter als 7 Tage sind.
 - Metricbeat (`monitoring/metricbeat/metricbeat.yml`) misst Container alle 30 s, Host und Elasticsearch-Cluster alle 30 s, aber keine Werte pro Index; im Dateisystem nur echte Disks (ext4, xfs, btrfs, vfat, zfs). Das eingebaute `modules.d/system.yml` des Images ist durch eine leere Datei ersetzt, damit nichts doppelt gesammelt wird. Das ergibt rund 140 000 Dokumente oder ~100 MB pro Tag.
+- 0 Replikas für alle `radio-*`-Indizes, auch für die ohne Tagesdatum (`radio-repeaters`, `radio-aprsplaces-current`). Ein Replikat lässt sich auf einem einzigen Knoten nie zuteilen und hält den Cluster gelb; bis 5.9.2 hatte `radio-repeaters` kein Template und bekam deshalb eines.
 - Rollen und Benutzer `radio_api`, `logstash_writer`, `beats_writer`.
 
 Das Skript ist idempotent und gehört nach jedem Update ausgeführt.
@@ -67,7 +68,7 @@ Elasticsearch erlaubt Major-Upgrades nur von der letzten Minor-Version aus. Ein 
 
 1. Backup wie oben.
 2. `ELK_VERSION` auf die letzte 8.x setzen (`8.19.23`), `docker compose up -d`, dann `GET _migration/deprecations` prüfen. Warten, bis Kibana unter `/api/status` den Level `available` meldet: Erst dann sind seine gespeicherten Objekte migriert. Kibana 9 startet nicht mit Objekten aus einer älteren 8.x.
-3. `ELK_VERSION` auf die Ziel-Version (`9.5.5`) setzen, `docker compose up -d`.
+3. `ELK_VERSION` auf die Ziel-Version (`9.5.7`) setzen, `docker compose up -d`.
 4. `./scripts/post-docker-setup.sh`.
 
 Die Python-Bibliothek `elasticsearch` muss zur Major-Version des Servers passen (9.x für Server 9.x).
@@ -91,7 +92,7 @@ Filebeat (container logs) ──────────────────
 Metricbeat (host/container/ES) ─────────────────────────► metricbeat-*
 ```
 
-All indices are daily indices (`…-YYYY.MM.dd`) with 1 shard and 0 replicas (single node).
+All indices are daily indices (`…-YYYY.MM.dd`) with 1 shard and 0 replicas (single node), except `radio-repeaters` and `radio-aprsplaces-current`.
 
 ### Templates and retention
 
@@ -102,6 +103,7 @@ All indices are daily indices (`…-YYYY.MM.dd`) with 1 shard and 0 replicas (si
 - The age counts from the date in the index name (`index.lifecycle.parse_origination_date`), not from the day the index was created. Data that arrives later (aprs-stats sync, aprs.fi import, tracks of older days) leaves Kibana 90 days after its own date; aprs-stats itself keeps it. The script sets the date on indices of earlier versions.
 - Metricbeat writes to a single data stream `metricbeat-radiomoni`; ILM starts a new backing index every day. The daily data streams up to 5.9 (`metricbeat-2026.11.20` …) had no retention; the script deletes those older than 7 days.
 - Metricbeat (`monitoring/metricbeat/metricbeat.yml`) measures containers, host and the Elasticsearch cluster every 30 s, without per-index values; file systems only for real disks (ext4, xfs, btrfs, vfat, zfs). The image's built-in `modules.d/system.yml` is replaced by an empty file so nothing is collected twice. About 140 000 documents or ~100 MB a day.
+- 0 replicas for every `radio-*` index, also those without a date (`radio-repeaters`, `radio-aprsplaces-current`). A replica can never be assigned on a single node and keeps the cluster yellow; up to 5.9.2 `radio-repeaters` had no template and got one.
 - Roles and users `radio_api`, `logstash_writer`, `beats_writer`.
 
 The script is idempotent and should be run after every update.
@@ -147,7 +149,7 @@ Elasticsearch only allows major upgrades from the last minor version. A downgrad
 
 1. Backup as above.
 2. Set `ELK_VERSION` to the last 8.x (`8.19.23`), `docker compose up -d`, then check `GET _migration/deprecations`. Wait until Kibana reports the level `available` at `/api/status`: only then are its saved objects migrated. Kibana 9 does not start with objects from an older 8.x.
-3. Set `ELK_VERSION` to the target version (`9.5.5`), `docker compose up -d`.
+3. Set `ELK_VERSION` to the target version (`9.5.7`), `docker compose up -d`.
 4. `./scripts/post-docker-setup.sh`.
 
 The Python library `elasticsearch` must match the server's major version (9.x for server 9.x).

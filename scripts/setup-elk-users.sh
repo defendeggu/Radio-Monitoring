@@ -121,6 +121,12 @@ echo "  ok   age from the index name ($set_days days of indices)"
 put_json PUT "/radio-*-2*/_settings?allow_no_indices=true" '{"index.blocks.write": false}' \
   "daily indices writable (no read-only warm phase)"
 
+# The stack is a single node (discovery.type=single-node): a replica can never be assigned and
+# leaves the cluster yellow. Indices created before their template (radio-repeaters had none
+# up to 5.9.2, aprs-stats data that arrived before 5.8.0's templates) got the default of one.
+put_json PUT "/radio-*/_settings?allow_no_indices=true" '{"index.number_of_replicas": 0}' \
+  "no replicas (single node)"
+
 # Daily Metricbeat data streams of 5.9 and earlier (metricbeat-2026.11.20): they have no lifecycle,
 # Metricbeat now writes to metricbeat-radiomoni. Delete those older than its 7 days retention.
 cutoff="$(date -u -d '-7 days' +%Y.%m.%d)"

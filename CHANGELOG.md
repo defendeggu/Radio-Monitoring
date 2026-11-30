@@ -4,6 +4,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+### Geändert
+- **Elastic Stack 9.5.7** statt 9.5.5 (Elasticsearch, Logstash, Kibana, Metricbeat, Filebeat). Patch-Versionen mit Sicherheitskorrekturen ([Elasticsearch](https://www.elastic.co/docs/release-notes/elasticsearch), [Kibana](https://www.elastic.co/docs/release-notes/kibana)), ohne Breaking Changes; behoben sind u. a. Fehler bei ILM und Data Streams, bei `geo_shape` in Vektor-Kacheln und bei Laufzeitfeldern in Data Views.
+  - Update: `ELK_VERSION` in `.env` entfernen oder auf `9.5.7` setzen, dann `docker compose up -d` (erst wenn keine SDR-Session läuft).
+
+### Behoben
+- **Cluster gelb auf einem Knoten:** `radio-repeaters` hatte kein Template und bekam deshalb ein Replikat, das sich auf einem einzigen Knoten nie zuteilen lässt. Ebenso Indizes, die vor ihrem Template entstanden waren (aprs-stats-Fahrten und -Orte vom 25.11.).
+  - Neues Template `radio-repeaters` mit 1 Shard und 0 Replikas. Es legt nur die Einstellungen fest; die Felder bleiben dynamisch, weil die Relais-Suche die `.keyword`-Felder nutzt.
+  - `setup-elk-users.sh` setzt die Replikas aller `radio-*`-Indizes auf 0.
+  - Update: `./scripts/setup-elk-users.sh`.
+
 ## [5.9.2] – 2026-11-30
 
 ### Geändert
