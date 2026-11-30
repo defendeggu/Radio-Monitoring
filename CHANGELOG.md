@@ -4,6 +4,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.9.4] – 2026-11-30
+
+### Geändert
+- **Redis 8.10.3** statt 8.10.2 (`redis:8.10.3-alpine`). Die Patch-Version schliesst eine Lücke, die nur den Cluster-Modus betrifft ([Release](https://github.com/redis/redis/releases/tag/8.10.3)); RadioMoni nutzt einen einzelnen Redis. Update: `docker compose up -d redis` (erst wenn keine SDR-Session läuft).
+
 ## [5.9.3] – 2026-11-30
 
 ### Geändert
