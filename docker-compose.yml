@@ -28,7 +28,7 @@ services:
   # Elasticsearch — data storage
   # ===========================================================================
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:${ELK_VERSION:-9.5.5}
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELK_VERSION:-9.5.7}
     container_name: radio-elasticsearch
     profiles: [elk]
     <<: [*hardening, *logging]
@@ -56,7 +56,7 @@ services:
   # Logstash — ingestion pipelines (HTTP input with basic auth)
   # ===========================================================================
   logstash:
-    image: docker.elastic.co/logstash/logstash:${ELK_VERSION:-9.5.5}
+    image: docker.elastic.co/logstash/logstash:${ELK_VERSION:-9.5.7}
     container_name: radio-logstash
     profiles: [elk]
     <<: [*hardening, *logging]
@@ -87,7 +87,7 @@ services:
   # Kibana — dashboards (localhost only by default)
   # ===========================================================================
   kibana:
-    image: docker.elastic.co/kibana/kibana:${ELK_VERSION:-9.5.5}
+    image: docker.elastic.co/kibana/kibana:${ELK_VERSION:-9.5.7}
     container_name: radio-kibana
     profiles: [elk]
     <<: [*hardening, *logging]
@@ -117,7 +117,7 @@ services:
   # Metricbeat — container and host metrics (needs the Docker socket)
   # ===========================================================================
   metricbeat:
-    image: docker.elastic.co/beats/metricbeat:${ELK_VERSION:-9.5.5}
+    image: docker.elastic.co/beats/metricbeat:${ELK_VERSION:-9.5.7}
     container_name: radio-metricbeat
     profiles: [elk]
     <<: [*hardening, *logging]
@@ -148,7 +148,7 @@ services:
   # Filebeat — container logs → radio-logs-*
   # ===========================================================================
   filebeat:
-    image: docker.elastic.co/beats/filebeat:${ELK_VERSION:-9.5.5}
+    image: docker.elastic.co/beats/filebeat:${ELK_VERSION:-9.5.7}
     container_name: radio-filebeat
     profiles: [elk]
     <<: [*hardening, *logging]

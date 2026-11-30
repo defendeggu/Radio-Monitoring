@@ -14,7 +14,7 @@
 | `WEB_PUBLIC_URL` | `http://localhost:${WEB_PORT}` | Adresse der Weboberfläche aus Sicht des Browsers; Ziel der Play-Buttons in Kibana |
 | `KIBANA_BIND` / `KIBANA_PORT` | `127.0.0.1` / `5601` | Kibana nur lokal; `0.0.0.0` macht es im LAN sichtbar |
 | `TZ` | `Europe/Zurich` | Zeitzone der Zeitpläne |
-| `ELK_VERSION` | `9.5.5` | Version des Elastic-Stacks |
+| `ELK_VERSION` | `9.5.7` | Version des Elastic-Stacks |
 | `ES_HEAP` | `2g` | Java-Heap von Elasticsearch |
 | `WITH_USRP` | `0` | `1` = UHD/GNU Radio ins API-Image (USRP N200) |
 
@@ -161,7 +161,7 @@ python3 scripts/validate_env.py --strict # Warnungen zählen als Fehler
 | `WEB_PUBLIC_URL` | `http://localhost:${WEB_PORT}` | address of the web interface as seen by the browser; target of the play buttons in Kibana |
 | `KIBANA_BIND` / `KIBANA_PORT` | `127.0.0.1` / `5601` | Kibana only locally; `0.0.0.0` makes it visible on the LAN |
 | `TZ` | `Europe/Zurich` | time zone of the schedules |
-| `ELK_VERSION` | `9.5.5` | version of the Elastic stack |
+| `ELK_VERSION` | `9.5.7` | version of the Elastic stack |
 | `ES_HEAP` | `2g` | Java heap of Elasticsearch |
 | `WITH_USRP` | `0` | `1` = UHD/GNU Radio in the API image (USRP N200) |
 

@@ -2,7 +2,7 @@
 
 🇬🇧 **[English Version](#english-version)** below
 
-Funküberwachung mit Software Defined Radio: aufnehmen, dekodieren, transkribieren, durchsuchen und alarmieren. Das Ganze läuft als Docker-Stack mit Weboberfläche, REST-API und optional mit Elasticsearch/Kibana.
+Funküberwachung mit Software Defined Radio: aufnehmen, dekodieren, transkribieren, durchsuchen und alarmieren. Das Ganze läuft als Docker-Stack mit Weboberfläche, REST-API und optional mit Elasticsearch/Kibana (Elastic Stack 9.5.7).
 
 [![CI](https://github.com/defendeggu/Radio-Monitoring/actions/workflows/ci.yml/badge.svg)](https://github.com/defendeggu/Radio-Monitoring/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-5.9.2-06b6d4)](CHANGELOG.md)
@@ -155,7 +155,7 @@ Code: MIT – created by Adrian S. and Anthropic Claude
 
 ## English Version
 
-Radio monitoring with software defined radio: record, decode, transcribe, search and alert. Everything runs as a Docker stack with a web interface, a REST API and optionally Elasticsearch/Kibana.
+Radio monitoring with software defined radio: record, decode, transcribe, search and alert. Everything runs as a Docker stack with a web interface, a REST API and optionally Elasticsearch/Kibana (Elastic Stack 9.5.7).
 
 ### Features
 
