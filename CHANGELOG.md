@@ -4,6 +4,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.9.5] – 2026-11-30
+
+### Geändert
+- **nginx 1.30.8** statt 1.30.7 im Web-Image (`frontend/Dockerfile`). Die Patch-Version behebt eine Lücke mit zu hoher CPU-Last bei `ssl_early_data` ([CVE-2026-132779](https://nginx.org/en/security_advisories.html)); RadioMoni nutzt kein TLS in nginx und ist nicht betroffen. Update: `docker compose build web-interface && docker compose up -d web-interface`.
+
 ## [5.9.4] – 2026-11-30
 
 ### Geändert
