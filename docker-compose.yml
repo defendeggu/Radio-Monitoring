@@ -327,7 +327,7 @@ services:
     profiles: [onair]
     build:
       context: ./onair
-    image: radiomoni-onair:4.6.0
+    image: radiomoni-onair:4.8
     container_name: radio-onair
     <<: [*hardening, *logging]
     mem_limit: 2g
