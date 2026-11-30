@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.9.3] – 2026-11-30
+
 ### Geändert
 - **Elastic Stack 9.5.7** statt 9.5.5 (Elasticsearch, Logstash, Kibana, Metricbeat, Filebeat). Patch-Versionen mit Sicherheitskorrekturen ([Elasticsearch](https://www.elastic.co/docs/release-notes/elasticsearch), [Kibana](https://www.elastic.co/docs/release-notes/kibana)), ohne Breaking Changes; behoben sind u. a. Fehler bei ILM und Data Streams, bei `geo_shape` in Vektor-Kacheln und bei Laufzeitfeldern in Data Views.
   - Update: `ELK_VERSION` in `.env` entfernen oder auf `9.5.7` setzen, dann `docker compose up -d` (erst wenn keine SDR-Session läuft).
