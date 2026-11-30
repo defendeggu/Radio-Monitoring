@@ -1,3 +1,3 @@
 """Single source of truth for the RadioMoni version."""
 
-__version__ = "5.9.1"
+__version__ = "5.9.2"

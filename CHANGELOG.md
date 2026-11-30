@@ -4,6 +4,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.9.2] – 2026-11-30
+
+### Geändert
+- **OnAir 4.8** statt 4.6.0 (`onair/Dockerfile`, Image `radiomoni-onair:4.8`; [4.7.0](https://github.com/adswill/OnAir/releases/tag/v4.7.0), [4.8](https://github.com/adswill/OnAir/releases/tag/v4.8)).
+  - Die Schnittstelle ist unverändert: dieselben Endpunkte, Status- und Metrikfelder. Alle Modi, die RadioMoni anbietet, gibt es weiter mit gleicher ID und Frequenz; OnAir kennt 12 neue (412 statt 400), die mit `ONAIR_ALL_MODES=true` erscheinen.
+  - OnAir listet jetzt auch Soundkarten als Eingänge; RadioMoni wählt das Funkgerät weiter nach Art und Seriennummer.
+  - Update: `docker compose --profile onair build onair && docker compose up -d onair` (erst wenn keine SDR-Session läuft).
+
 ### Behoben
 - **Metricbeat-Daten werden gelöscht:** Die täglichen Data Streams `metricbeat-JJJJ.MM.TT` hatten keine Aufbewahrung und wuchsen ohne Grenze (auf einem Host ~4 GB pro Tag vor 5.9.1, bis die Disk voll war). In der Doku stand, `logs-ilm-policy` lösche sie nach 7 Tagen; das stimmte nicht.
   - Metricbeat schreibt in den Data Stream `metricbeat-radiomoni` (Template gleichen Namens, Priorität 200). Neue ILM-Policy `metricbeat-ilm-policy`: jeden Tag ein neuer Backing-Index, nach 7 Tagen löschen.
