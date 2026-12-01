@@ -4,6 +4,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.10.2] – 2026-12-01
+
+### Sicherheit
+- **cross-spawn 7.1.2** statt 7.0.6 im Frontend (`package-lock.json`). Die Version schliesst eine Lücke mit Befehlsausführung beim Start von Batch-Dateien unter Windows (Dependabot, kritisch). `cross-spawn` gehört nur zu den Build-Werkzeugen (ESLint) und ist nicht im Web-Image; RadioMoni ist nicht betroffen.
+
 ## [5.10.1] – 2026-12-01
 
 ### Neu
