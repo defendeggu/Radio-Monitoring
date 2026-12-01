@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.10.0] – 2026-12-01
+
 ### Neu
 - **Flugzeuge taggen** (ADS-B): einzelne Flugzeuge mit bis zu 5 Tags markieren, z. B. `REGA`, `Swiss Air Force`, `German Air Force` ([usage.md](docs/usage.md#flugzeuge-taggen)).
   - Reiter ADS-B: Spalte *Tags* mit Stift, Dialog *Flugzeug taggen*, Filter *Alle / nur getaggte / <Tag>*, Liste *Getaggte Flugzeuge* mit der Farbe jedes Tags.
