@@ -368,12 +368,15 @@ class SQLiteStorage(StorageBackend):
             raise ValueError(f"Unknown event kind: {kind}")
         return self._insert(kind, prepare_event(kind, doc))
 
-    def retag_aircraft(self, icao: str, fields: Optional[dict[str, Any]]) -> int:
+    def retag_aircraft(self, icaos: list[str], fields: Optional[dict[str, Any]]) -> int:
+        remove = "'$.tags', '$.tag', '$.tag_color'" if fields is None or 'tags' in fields else "'$.tag_color'"
+        marks = ','.join('?' * len(icaos))
+        # only constants and ? placeholders in the statement
+        sql = (f"UPDATE docs SET data = json_patch(json_remove(data, {remove}), json(?)) "  # noqa: S608
+               f"WHERE kind = 'adsb' AND json_extract(data, '$.icao') IN ({marks})")
         with self._conn() as conn:
-            cur = conn.execute(
-                "UPDATE docs SET data = json_patch(json_remove(data, '$.tags', '$.tag', '$.tag_color'), json(?)) "
-                "WHERE kind = 'adsb' AND json_extract(data, '$.icao') = ?", (json.dumps(fields or {}), icao))
-            return int(cur.rowcount)
+            conn.execute(sql, (json.dumps(fields or {}), *icaos))
+        return 0
 
     def search_events(self, kind: str, hours: int = 24, limit: int = 100,
                       term: Optional[dict[str, Any]] = None) -> dict[str, Any]:

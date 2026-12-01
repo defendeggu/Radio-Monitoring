@@ -34,7 +34,8 @@ Obj = dict[str, Any]
 
 # colours of the aircraft tags (field tag_color, same names and values as radiomoni/aircraft_tags.py:COLORS)
 TAG_COLORS = {'rot': '#DC2626', 'orange': '#EA580C', 'gelb': '#CA8A04', 'gruen': '#16A34A',
-              'tuerkis': '#0D9488', 'violett': '#7C3AED', 'pink': '#DB2777', 'braun': '#92400E'}
+              'tuerkis': '#0D9488', 'violett': '#7C3AED', 'pink': '#DB2777', 'braun': '#92400E',
+              'oliv': '#6B8E23'}
 
 
 # --------------------------------------------------------------------------- building blocks

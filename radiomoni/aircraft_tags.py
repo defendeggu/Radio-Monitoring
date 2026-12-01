@@ -19,7 +19,7 @@ import re
 import threading
 import time
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from radiomoni.redis_client import get_redis
 
@@ -29,14 +29,17 @@ KEY = 'aircraft_tags'
 COLORS_KEY = 'aircraft_tag_colors'
 # colour names as stored in the documents -> hex (Kibana map: build_dashboards.py, web UI: Decoders.svelte)
 COLORS = {'rot': '#DC2626', 'orange': '#EA580C', 'gelb': '#CA8A04', 'gruen': '#16A34A',
-          'tuerkis': '#0D9488', 'violett': '#7C3AED', 'pink': '#DB2777', 'braun': '#92400E'}
+          'tuerkis': '#0D9488', 'violett': '#7C3AED', 'pink': '#DB2777', 'braun': '#92400E',
+          'oliv': '#6B8E23'}
 MAX_TAGS = 5
 MAX_TAG_LEN = 30
 CACHE_SECONDS = 10.0
 ICAO_RE = re.compile(r'^[0-9A-F]{6}$')
 FIELDS = ('tags', 'tag', 'tag_color')
+RETAG_TRIES = 5
 
 _lock = threading.Lock()
+_retag_lock = threading.Lock()     # one rewrite at a time in this process
 _cache: tuple[float, dict[str, dict[str, Any]]] = (0.0, {})
 
 
@@ -109,8 +112,8 @@ def set_color(tag: str, color: str) -> list[str]:
     get_redis().hset(COLORS_KEY, tag.lower(), color)
     _invalidate()
     changed = [item['icao'] for item in list_tags() if item.get('tags') and item['tags'][0].lower() == tag.lower()]
-    for icao in changed:
-        _retag(icao, _fields(get(icao)))
+    if changed:
+        _retag(changed, lambda: {'tag_color': color_of(tag)})
     return changed
 
 
@@ -176,7 +179,7 @@ def save(icao: str, tags: list[str], note: str = '', registration: Optional[str]
         for tag in tags:
             color_of(tag, assign=True)
     _invalidate()
-    _retag(icao, _fields(item))
+    _retag([icao], lambda: _fields(get(icao)))
     return item
 
 
@@ -185,13 +188,21 @@ def delete(icao: str) -> bool:
     removed = bool(get_redis().hdel(KEY, icao))
     _invalidate()
     if removed:
-        _retag(icao, None)
+        _retag([icao], lambda: _fields(get(icao)))
     return removed
 
 
-def _retag(icao: str, fields: Optional[dict[str, Any]]) -> None:
+def _retag(icaos: list[str], fields: Callable[[], Optional[dict[str, Any]]]) -> None:
+    """Rewrite the stored documents of these aircraft, one rewrite at a time. Documents skipped because they
+    changed meanwhile (an aircraft stored a new position, a track was rebuilt) are rewritten again with the
+    state in Redis at that moment, so the last saved tags win."""
     try:
         from radiomoni.storage.base import get_storage
-        get_storage().retag_aircraft(icao, fields)
+        with _retag_lock:
+            for _ in range(RETAG_TRIES):
+                if not get_storage().retag_aircraft(icaos, fields()):
+                    return
+                time.sleep(1.5)     # skipped documents are found again after the next refresh (1 s)
+            logger.warning(f"Stored documents of {', '.join(icaos)} kept changing; tags may be outdated on some")
     except Exception as e:     # the tag is saved; new documents get it in any case
-        logger.warning(f"Could not update the stored documents of {icao}: {e}")
+        logger.warning(f"Could not update the stored documents of {', '.join(icaos)}: {e}")

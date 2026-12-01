@@ -111,3 +111,22 @@ def test_track_carries_tags():
     seg, = tracks.segments(tracks.KINDS['adsb'], points)
     doc = tracks.track_document(tracks.KINDS['adsb'], '4B1A2C', seg)
     assert doc is not None and doc['tags'] == ['REGA'] and doc['tag'] == 'REGA' and doc['tag_color'] == 'rot'
+
+
+def test_retag_retries_skipped_documents_with_the_current_state(monkeypatch):
+    # Elasticsearch skips documents changed meanwhile (conflicts=proceed); the rewrite is repeated with
+    # the tags in Redis at that moment, so the last saved state wins.
+    calls = []
+
+    class Storage:
+        def retag_aircraft(self, icaos, fields):
+            calls.append((list(icaos), fields))
+            return 3 if len(calls) == 1 else 0
+
+    monkeypatch.setattr('radiomoni.storage.base.get_storage', lambda: Storage())
+    monkeypatch.setattr(aircraft_tags.time, 'sleep', lambda s: None)
+    aircraft_tags.save('4B32FD', ['REGA'])
+    aircraft_tags.save('4B3301', ['REGA'])
+    calls.clear()
+    assert aircraft_tags.set_color('rega', 'gelb') == ['4B32FD', '4B3301']
+    assert calls == [(['4B32FD', '4B3301'], {'tag_color': 'gelb'})] * 2     # one call for all aircraft, repeated once

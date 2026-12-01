@@ -320,7 +320,7 @@ class AircraftTagModel(StrictModel):
 
 
 class TagColorModel(StrictModel):
-    color: Literal['rot', 'orange', 'gelb', 'gruen', 'tuerkis', 'violett', 'pink', 'braun']
+    color: Literal['rot', 'orange', 'gelb', 'gruen', 'tuerkis', 'violett', 'pink', 'braun', 'oliv']
 
 
 class AlertRuleModel(StrictModel):

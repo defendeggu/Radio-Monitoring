@@ -413,18 +413,23 @@ class ElasticsearchService(StorageBackend):
         self.es_client.index(index=index, id=doc['uuid'], document=doc)
         return cast(Optional[str], doc['uuid'])
 
-    def retag_aircraft(self, icao: str, fields: Optional[Dict[str, Any]]) -> int:
-        """Rewrite tags / tag / tag_color of one aircraft in radio-adsb-* and its ADS-B tracks (in the background)."""
+    def retag_aircraft(self, icaos: List[str], fields: Optional[Dict[str, Any]]) -> int:
+        """Rewrite tags / tag / tag_color of these aircraft in radio-adsb-* and their ADS-B tracks.
+        Waits for the result: run in the background, two updates of the same aircraft overlapped and the
+        later one skipped the documents the earlier one had just changed (conflicts=proceed), keeping old tags."""
+        remove = ("ctx._source.remove('tags'); ctx._source.remove('tag'); ctx._source.remove('tag_color'); "
+                  if fields is None or 'tags' in fields else "ctx._source.remove('tag_color'); ")
         script = {'lang': 'painless', 'params': {'fields': fields or {}},
-                  'source': "ctx._source.remove('tags'); ctx._source.remove('tag'); ctx._source.remove('tag_color'); "
-                            "ctx._source.putAll(params.fields);"}
-        for index, query in ((INDEX_PATTERNS['adsb'], {'term': {'icao': icao}}),
+                  'source': remove + "ctx._source.putAll(params.fields);"}
+        skipped = 0
+        es = self.es_client.options(request_timeout=300)
+        for index, query in ((INDEX_PATTERNS['adsb'], {'terms': {'icao': icaos}}),
                              ('radio-tracks-*', {'bool': {'filter': [{'term': {'kind': 'adsb'}},
-                                                                     {'term': {'icao': icao}}]}})):
-            self.es_client.update_by_query(index=index, query=query, script=script, conflicts='proceed',
-                                           allow_no_indices=True, ignore_unavailable=True,
-                                           wait_for_completion=False)
-        return -1
+                                                                     {'terms': {'icao': icaos}}]}})):
+            r = es.update_by_query(index=index, query=query, script=script, conflicts='proceed',
+                                   allow_no_indices=True, ignore_unavailable=True, wait_for_completion=True)
+            skipped += int(r.get('version_conflicts') or 0)
+        return skipped
 
     def update_aprs(self, doc_id: str, timestamp: Optional[str], fields: Dict[str, Any]) -> bool:
         """Partial update of an APRS document: first in the daily index of its timestamp, else searched."""

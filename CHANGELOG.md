@@ -4,6 +4,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+### Neu
+- **Tag-Farbe oliv** (`#6B8E23`) als neunte Farbe für Flugzeug-Tags, z. B. für die Swiss Air Force. Update: API neu bauen, `./scripts/import-kibana-dashboards.sh`.
+
+### Behoben
+- **Tags in gespeicherten Meldungen** (5.10.0): Wurden Tags oder Farben kurz nacheinander geändert, überschnitten sich die Updates in Elasticsearch. Dabei blieben bei einem Teil der Meldungen und Tracks die alten Tags oder Farben stehen. Die Updates laufen jetzt nacheinander und warten auf ihr Ergebnis. Übersprungene Dokumente werden mit dem aktuellen Stand nochmals geschrieben. Ein Farbwechsel braucht nur noch ein Update für alle Flugzeuge des Tags statt einem pro Flugzeug. Betroffene Dokumente korrigiert ein erneutes Setzen der Farbe.
+
 ## [5.10.0] – 2026-12-01
 
 ### Neu

@@ -153,9 +153,10 @@ class StorageBackend(ABC):
     def search_events(self, kind: str, hours: int = 24, limit: int = 100,
                       term: Optional[dict[str, Any]] = None) -> dict[str, Any]: ...
 
-    def retag_aircraft(self, icao: str, fields: Optional[dict[str, Any]]) -> int:
-        """Set tags / tag / tag_color on the stored ADS-B documents (and tracks) of one aircraft; None removes them.
-        Returns the number of documents changed (Elasticsearch: started in the background, -1)."""
+    def retag_aircraft(self, icaos: list[str], fields: Optional[dict[str, Any]]) -> int:
+        """Set tags / tag / tag_color on the stored ADS-B documents (and tracks) of these aircraft; None removes
+        them, a dict without `tags` only sets the given fields (a new tag colour). Waits until done.
+        Returns the number of documents skipped because they changed meanwhile (to be retried)."""
         return 0
 
     @abstractmethod
