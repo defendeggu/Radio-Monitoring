@@ -3,7 +3,7 @@
     "radio-tracks-*"
   ],
   "priority": 200,
-  "version": 2,
+  "version": 3,
   "_meta": {
     "managed_by": "radiomoni",
     "description": "RadioMoni tracks for the maps (one line per aircraft, ship or APRS station and segment)"
@@ -102,6 +102,15 @@
         },
         "track": {
           "type": "geo_shape"
+        },
+        "tags": {
+          "type": "keyword"
+        },
+        "tag": {
+          "type": "keyword"
+        },
+        "tag_color": {
+          "type": "keyword"
         }
       }
     }

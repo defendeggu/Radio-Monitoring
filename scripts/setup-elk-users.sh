@@ -127,6 +127,12 @@ put_json PUT "/radio-*-2*/_settings?allow_no_indices=true" '{"index.blocks.write
 put_json PUT "/radio-*/_settings?allow_no_indices=true" '{"index.number_of_replicas": 0}' \
   "no replicas (single node)"
 
+# Aircraft tags (5.10): RadioMoni writes tags / tag / tag_color into existing ADS-B documents and
+# tracks too. radio-tracks-* has no dynamic mapping; without the fields there a tag filter finds no track.
+put_json PUT "/radio-adsb-*,radio-tracks-*/_mapping?allow_no_indices=true" \
+  '{"properties": {"tags": {"type": "keyword"}, "tag": {"type": "keyword"}, "tag_color": {"type": "keyword"}}}' \
+  "fields tags / tag / tag_color (aircraft tags)"
+
 # Daily Metricbeat data streams of 5.9 and earlier (metricbeat-2026.11.20): they have no lifecycle,
 # Metricbeat now writes to metricbeat-radiomoni. Delete those older than its 7 days retention.
 cutoff="$(date -u -d '-7 days' +%Y.%m.%d)"

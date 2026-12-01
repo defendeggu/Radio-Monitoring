@@ -3,7 +3,7 @@
     "radio-adsb-*"
   ],
   "priority": 200,
-  "version": 6,
+  "version": 7,
   "_meta": {
     "managed_by": "radiomoni",
     "description": "RadioMoni radio-adsb daily indices"
@@ -131,6 +131,15 @@
         },
         "timestamp": {
           "type": "date"
+        },
+        "tags": {
+          "type": "keyword"
+        },
+        "tag": {
+          "type": "keyword"
+        },
+        "tag_color": {
+          "type": "keyword"
         }
       },
       "dynamic_templates": [

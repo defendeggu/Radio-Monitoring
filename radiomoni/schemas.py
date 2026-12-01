@@ -306,6 +306,23 @@ class BookmarkModel(StrictModel):
         return cleaned
 
 
+class AircraftTagModel(StrictModel):
+    tags: list[str] = Field(default_factory=list, max_length=5,
+                            description='e.g. ["REGA"] or ["Swiss Air Force"]; empty removes the aircraft from the list')
+    note: str = Field('', max_length=200)
+    registration: Optional[str] = Field(None, max_length=12)
+
+    @field_validator('tags')
+    @classmethod
+    def _tags(cls, v: list[str]) -> list[str]:
+        from radiomoni.aircraft_tags import normalize_tags
+        return normalize_tags(v)
+
+
+class TagColorModel(StrictModel):
+    color: Literal['rot', 'orange', 'gelb', 'gruen', 'tuerkis', 'violett', 'pink', 'braun']
+
+
 class AlertRuleModel(StrictModel):
     name: str = Field(..., min_length=1, max_length=80)
     enabled: bool = True
@@ -430,6 +447,7 @@ class EventSearchQuery(HoursLimitQuery):
     receiver: Optional[str] = Field(None, max_length=40, pattern=r'^[a-z0-9_-]+$',
                                     description='ADS-B: radiomoni (own SDR, also documents without the field) or the '
                                                 'name of a network receiver such as airsquitter')
+    tag: Optional[str] = Field(None, max_length=30, description='ADS-B: only aircraft with this tag (e.g. REGA)')
 
 
 class OnAirSearchQuery(HoursLimitQuery):

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Download, Play } from '@lucide/svelte';
+  import { Download, Pause, Pencil, Play, Tag, Trash2 } from '@lucide/svelte';
   import { api, download } from '../lib/api';
+  import AircraftTagDialog from '../lib/components/AircraftTagDialog.svelte';
   import DeviceSelect from '../lib/components/DeviceSelect.svelte';
   import EmptyState from '../lib/components/EmptyState.svelte';
   import FrequencyField from '../lib/components/FrequencyField.svelte';
@@ -9,8 +10,9 @@
   import SessionCard from '../lib/components/SessionCard.svelte';
   import { packetTime, time } from '../lib/format';
   import { t } from '../lib/i18n.svelte';
+  import { router } from '../lib/router.svelte';
   import { live, sdr, toasts } from '../lib/stores.svelte';
-  import type { Aircraft, AirSquitterStatus } from '../lib/types';
+  import type { Aircraft, AircraftTagList, AirSquitterStatus } from '../lib/types';
 
   type Kind = 'adsb' | 'ais' | 'ism';
   interface DecoderInfo {
@@ -38,8 +40,33 @@
   let byReceiver = $state<Record<string, Aircraft[]>>({});
   let receiverFilter = $state('');
   let airsquitter = $state<AirSquitterStatus | null>(null);
+  // paused view: the list and map stay as they are, live snapshots are kept aside (the API keeps storing)
+  let paused = $state(false);
+  let pausedAt = $state<Date | null>(null);
+  let held = $state<Record<string, Aircraft[]>>({});
+  let heldCount = $state(0);
+  function togglePause() {
+    if (paused) {
+      byReceiver = { ...byReceiver, ...held };
+      held = {};
+      heldCount = 0;
+      pausedAt = null;
+    } else pausedAt = new Date();
+    paused = !paused;
+  }
   const OWN = 'radiomoni';
   const receiverOf = (a: Aircraft) => a.receiver || OWN;
+  // aircraft tags (REGA, Swiss Air Force …): the colour of the first tag on the map, also in Kibana
+  let tagList = $state<AircraftTagList>({ aircraft: [], tags: [], colors: {} });
+  let tagFilter = $state(''); // '' all, '*' tagged only, else one tag
+  let tagDialog = $state(false);
+  let tagTarget = $state<{ icao: string; registration: string }>({ icao: '', registration: '' });
+  const tagsByIcao = $derived(Object.fromEntries(tagList.aircraft.map((a) => [a.icao, a])));
+  const tagColor = (tag: string) => {
+    const name = tagList.tags.find((x) => x.tag.toLowerCase() === tag.toLowerCase())?.color;
+    return (name && tagList.colors[name]) || '#DC2626';
+  };
+  const tagsOf = (icao: string): string[] => tagsByIcao[icao.toUpperCase()]?.tags ?? [];
   const aircraft = $derived.by(() => {
     const merged: Record<string, Aircraft> = {};
     for (const [receiver, list] of Object.entries(byReceiver)) {
@@ -50,7 +77,64 @@
         if (!prev || (prev.latitude == null && a.latitude != null)) merged[a.icao] = a;
       }
     }
-    return Object.values(merged).sort((a, b) => (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9));
+    return Object.values(merged)
+      .filter((a) => {
+        if (!tagFilter) return true;
+        const tags = tagsOf(a.icao);
+        return tagFilter === '*'
+          ? tags.length > 0
+          : tags.some((x) => x.toLowerCase() === tagFilter.toLowerCase());
+      })
+      .sort((a, b) => (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9));
+  });
+
+  async function loadTags() {
+    try {
+      const r = await api.get<Partial<AircraftTagList>>('/decoders/adsb/tags');
+      tagList = { aircraft: r.aircraft ?? [], tags: r.tags ?? [], colors: r.colors ?? {} };
+    } catch {
+      /* the list stays as it is */
+    }
+  }
+
+  function editTags(icao: string, registration = '') {
+    tagTarget = { icao: icao.toUpperCase(), registration };
+    tagDialog = true;
+  }
+
+  async function setTagColor(tag: string, color: string) {
+    try {
+      await api.put(`/decoders/adsb/tag-colors/${encodeURIComponent(tag)}`, { color });
+      await loadTags();
+    } catch (e) {
+      toasts.error(e);
+    }
+  }
+
+  async function removeTags(icao: string) {
+    try {
+      await api.del(`/decoders/adsb/tags/${icao}`);
+      toasts.push(t('Tags von {icao} entfernt', { icao }), 'success');
+      await loadTags();
+    } catch (e) {
+      toasts.error(e);
+    }
+  }
+
+  $effect(() => {
+    if (kind !== 'adsb') return;
+    void loadTags();
+  });
+
+  // #/decoders?icao=4B1A2C (link from Kibana): open the tag dialog for this aircraft
+  $effect(() => {
+    const icao = router.params.get('icao');
+    if (router.path === 'decoders' && icao && /^[0-9A-Fa-f]{6}$/.test(icao)) {
+      kind = 'adsb';
+      router.go('decoders');
+      // the current tags first, so that the dialog does not start empty for a tagged aircraft
+      void loadTags().then(() => editTags(icao));
+    }
   });
   const SOURCE_COLORS: Record<string, string> = {
     adsb: '#3b82f6',
@@ -115,7 +199,10 @@
     return live.on(['adsb_snapshot', 'ais', 'ism'], (e) => {
       if (e.type === 'adsb_snapshot' && kind === 'adsb') {
         const snap = e.data as { receiver?: string; aircraft: Aircraft[] };
-        byReceiver = { ...byReceiver, [snap.receiver || OWN]: snap.aircraft };
+        if (paused) {
+          held = { ...held, [snap.receiver || OWN]: snap.aircraft };
+          heldCount++;
+        } else byReceiver = { ...byReceiver, [snap.receiver || OWN]: snap.aircraft };
       }
       if (e.type === kind && kind !== 'adsb') {
         const d = e.data as Doc;
@@ -156,6 +243,7 @@
             lon: a.longitude!,
             label: a.flight || a.registration || a.icao,
             detail: [
+              tagsOf(a.icao).join(', '),
               a.aircraft_type,
               a.registration,
               `${a.altitude_ft ?? '?'} ft · ${a.ground_speed_kt ?? '?'} kt`,
@@ -164,7 +252,9 @@
             ]
               .filter(Boolean)
               .join(' · '),
-            color: SOURCE_COLORS[a.position_source ?? 'adsb'] ?? '#3b82f6',
+            color: tagsOf(a.icao).length
+              ? tagColor(tagsOf(a.icao)[0])
+              : (SOURCE_COLORS[a.position_source ?? 'adsb'] ?? '#3b82f6'),
           }))
       : kind === 'ais'
         ? docs
@@ -291,6 +381,50 @@
   </div>
 {/if}
 
+{#if kind === 'adsb'}
+  <div class="card mt-4 flex flex-wrap items-center gap-2 text-sm">
+    <span class="flex items-center gap-1 text-slate-500"><Tag size={14} />{t('Tags')}:</span>
+    <div class="flex flex-wrap gap-1" role="group" aria-label={t('Tags')}>
+      {#each [['', t('Alle')], ['*', t('nur getaggte')], ...tagList.tags.map( (x) => [x.tag, x.tag] )] as [value, label] (value)}
+        <button
+          type="button"
+          class="chip flex items-center gap-1 {tagFilter === value
+            ? '!border-accent-500 text-accent-600 dark:text-accent-400'
+            : ''}"
+          aria-pressed={tagFilter === value}
+          onclick={() => (tagFilter = value)}
+          >{#if value && value !== '*'}<span
+              class="inline-block h-2.5 w-2.5 rounded-full"
+              style="background: {tagColor(value)}"
+            ></span>{/if}{label}</button
+        >
+      {/each}
+    </div>
+    <div class="ml-auto flex flex-wrap items-center gap-2">
+      {#if paused && pausedAt}
+        <span class="text-xs text-amber-600 dark:text-amber-400" role="status"
+          >{t('Angehalten seit {time} · {n} Aktualisierungen zurückgehalten, die Aufzeichnung läuft weiter', {
+            time: pausedAt.toLocaleTimeString(),
+            n: heldCount,
+          })}</span
+        >
+      {/if}
+      <button
+        type="button"
+        class={paused ? 'btn-primary' : 'btn-secondary'}
+        aria-pressed={paused}
+        onclick={togglePause}
+        title={t('Liste und Karte anhalten; die Daten werden im Hintergrund weiter gespeichert')}
+        >{#if paused}<Play size={14} /> {t('Fortsetzen')}{:else}<Pause size={14} />
+          {t('Anhalten')}{/if}</button
+      >
+      <button type="button" class="btn-secondary" onclick={() => editTags('')}
+        ><Tag size={14} /> {t('Flugzeug taggen')}</button
+      >
+    </div>
+  </div>
+{/if}
+
 {#if kind !== 'ism'}
   <section class="card mt-6">
     <MapView {points} />
@@ -300,6 +434,14 @@
           <span class="flex items-center gap-1"
             ><span class="inline-block h-2.5 w-2.5 rounded-full" style="background: {SOURCE_COLORS[key]}"
             ></span>{label}</span
+          >
+        {/each}
+        {#each tagList.tags as x (x.tag)}
+          <span class="flex items-center gap-1"
+            ><span
+              class="inline-block h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-slate-900"
+              style="background: {tagColor(x.tag)}"
+            ></span>{x.tag}</span
           >
         {/each}
       </p>
@@ -317,7 +459,7 @@
               >{t('Route')}</th
             ><th>{t('Höhe (ft)')}</th><th>{t('Speed (kt)')}</th><th>{t('Kurs')}</th><th>Squawk</th><th
               >{t('Ortung')}</th
-            ><th>{t('Empfänger')}</th><th>km</th><th>RSSI</th></tr
+            ><th>{t('Empfänger')}</th><th>km</th><th>RSSI</th><th>{t('Tags')}</th></tr
           ></thead
         >
         <tbody>
@@ -339,7 +481,18 @@
                   >{/if}</td
               ><td class="text-xs whitespace-nowrap">{receiverLabel(receiverOf(a))}</td><td
                 >{a.distance_km != null ? Math.round(a.distance_km) : ''}</td
-              ><td>{a.rssi ?? ''}</td></tr
+              ><td>{a.rssi ?? ''}</td><td class="whitespace-nowrap"
+                >{#each tagsOf(a.icao) as tag (tag)}<span
+                    class="mr-1 rounded px-1.5 py-0.5 text-xs font-medium text-white"
+                    style="background: {tagColor(tag)}">{tag}</span
+                  >{/each}<button
+                  type="button"
+                  class="text-slate-400 hover:text-accent-600"
+                  title={t('Tags bearbeiten')}
+                  aria-label={t('Tags von {icao} bearbeiten', { icao: a.icao })}
+                  onclick={() => editTags(a.icao, a.registration ?? '')}><Pencil size={13} /></button
+                ></td
+              ></tr
             >
           {/each}
         </tbody>
@@ -386,3 +539,69 @@
     </table>
   {:else}<EmptyState text={t('Keine Sensoren empfangen.')} />{/if}
 </section>
+
+{#if kind === 'adsb' && tagList.aircraft.length}
+  <section class="card mt-6 overflow-x-auto">
+    <h2 class="mb-3 flex items-center gap-2 font-semibold"><Tag size={16} />{t('Getaggte Flugzeuge')}</h2>
+    <div class="mb-4 flex flex-wrap gap-3 text-sm">
+      {#each tagList.tags as x (x.tag)}
+        <label class="flex items-center gap-1.5">
+          <span class="inline-block h-3 w-3 rounded-full" style="background: {tagColor(x.tag)}"></span>
+          <span>{x.tag} ({x.aircraft})</span>
+          <select
+            class="input !w-auto !py-0.5 text-xs"
+            aria-label={t('Farbe von {tag}', { tag: x.tag })}
+            value={x.color}
+            onchange={(e) => setTagColor(x.tag, e.currentTarget.value)}
+          >
+            {#each Object.keys(tagList.colors) as c (c)}<option value={c}>{c}</option>{/each}
+          </select>
+        </label>
+      {/each}
+    </div>
+    <table class="table">
+      <thead
+        ><tr
+          ><th>ICAO</th><th>{t('Kennzeichen')}</th><th>{t('Tags')}</th><th>{t('Notiz')}</th><th
+            >{t('Geändert')}</th
+          ><th></th></tr
+        ></thead
+      >
+      <tbody>
+        {#each tagList.aircraft as item (item.icao)}
+          <tr
+            ><td class="font-mono">{item.icao}</td><td class="font-mono">{item.registration ?? ''}</td><td
+              >{#each item.tags as tag (tag)}<span
+                  class="mr-1 rounded px-1.5 py-0.5 text-xs font-medium text-white"
+                  style="background: {tagColor(tag)}">{tag}</span
+                >{/each}</td
+            ><td class="text-xs">{item.note ?? ''}</td><td class="text-xs whitespace-nowrap"
+              >{item.updated_at ? time(item.updated_at) : ''}</td
+            ><td class="whitespace-nowrap"
+              ><button
+                type="button"
+                class="mr-2 text-slate-400 hover:text-accent-600"
+                aria-label={t('Tags von {icao} bearbeiten', { icao: item.icao })}
+                onclick={() => editTags(item.icao, item.registration ?? '')}><Pencil size={14} /></button
+              ><button
+                type="button"
+                class="text-slate-400 hover:text-red-500"
+                aria-label={t('Tags von {icao} entfernen', { icao: item.icao })}
+                onclick={() => removeTags(item.icao)}><Trash2 size={14} /></button
+              ></td
+            ></tr
+          >
+        {/each}
+      </tbody>
+    </table>
+  </section>
+{/if}
+
+<AircraftTagDialog
+  bind:open={tagDialog}
+  icao={tagTarget.icao}
+  registration={tagTarget.registration}
+  current={tagTarget.icao ? (tagsByIcao[tagTarget.icao] ?? null) : null}
+  suggestions={tagList.tags.map((x) => x.tag)}
+  onsaved={loadTags}
+/>

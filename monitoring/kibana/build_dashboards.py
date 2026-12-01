@@ -32,6 +32,10 @@ TRACKS = 'radio-tracks-pattern'
 
 Obj = dict[str, Any]
 
+# colours of the aircraft tags (field tag_color, same names and values as radiomoni/aircraft_tags.py:COLORS)
+TAG_COLORS = {'rot': '#DC2626', 'orange': '#EA580C', 'gelb': '#CA8A04', 'gruen': '#16A34A',
+              'tuerkis': '#0D9488', 'violett': '#7C3AED', 'pink': '#DB2777', 'braun': '#92400E'}
+
 
 # --------------------------------------------------------------------------- building blocks
 def _search_source(query: str = '', index: bool = True) -> dict[str, str]:
@@ -165,9 +169,25 @@ def search(oid: str, title: str, index: str, columns: list[str], query: str = ''
     }
 
 
+def _and(*queries: str) -> str:
+    parts = [q for q in queries if q]
+    return ' and '.join(f'({q})' if len(parts) > 1 else q for q in parts)
+
+
+def _tag_color() -> Obj:
+    """Colour by tag_color with the fixed tag colours (the legend shows the colour names)."""
+    return {'type': 'DYNAMIC', 'options': {
+        'type': 'CATEGORICAL', 'field': {'name': 'tag_color', 'origin': 'source'},
+        'useCustomColorPalette': True, 'colorCategory': 'palette_0', 'otherCategoryColor': '#DC2626',
+        'customColorPalette': [{'stop': None, 'color': '#DC2626'}]
+        + [{'stop': name, 'color': color} for name, color in TAG_COLORS.items()],
+        'fieldMetaOptions': {'isEnabled': False, 'sigma': 3}}}
+
+
 def geo_map(oid: str, title: str, index: str, label: str, tooltip: list[str], color: str,
             query: str = '', icons: Optional[tuple[str, list[tuple[str, str]]]] = None,
-            geo_field: str = 'position', tracks: Optional[tuple[str, str, list[str]]] = None) -> Obj:
+            geo_field: str = 'position', tracks: Optional[tuple[str, str, list[str]]] = None,
+            tagged: bool = False) -> Obj:
     """Kibana Maps: EMS base map plus the documents with a 'position' geo_point.
 
     tracks: (kind, colour, tooltip) adds the lines of radio-tracks-* of this kind above the (then smaller) points
@@ -176,6 +196,10 @@ def geo_map(oid: str, title: str, index: str, label: str, tooltip: list[str], co
 
     icons: (field, [(value, Maki icon)]) draws points as icons by field value (the
     first Maki icon of the list is used for all other values).
+
+    tagged: objects with tags (aircraft tags, radiomoni/aircraft_tags.py) get layers of their own
+    above the others: points and tracks in the colour of the first tag (field tag_color), the
+    others keep `color`.
     """
     style: Obj = {
         'fillColor': {'type': 'STATIC', 'options': {'color': color}},
@@ -204,7 +228,7 @@ def geo_map(oid: str, title: str, index: str, label: str, tooltip: list[str], co
                               'topHitsSplitField': '', 'topHitsSize': 1, 'applyGlobalQuery': True,
                               'applyGlobalTime': True, 'applyForceRefresh': True, 'filterByMapBounds': True},
          'style': {'type': 'VECTOR', 'isTimeAware': True, 'properties': style},
-         'query': {'query': query, 'language': 'kuery'}},
+         'query': {'query': _and(query, 'not tags : *' if tagged else ''), 'language': 'kuery'}},
     ]
     references = [{'id': index, 'name': 'layer_1_source_index_pattern', 'type': 'index-pattern'}]
     if tracks:
@@ -223,8 +247,41 @@ def geo_map(oid: str, title: str, index: str, label: str, tooltip: list[str], co
                 'fillColor': {'type': 'STATIC', 'options': {'color': line_color}},
                 'lineColor': {'type': 'STATIC', 'options': {'color': line_color}},
                 'lineWidth': {'type': 'STATIC', 'options': {'size': 2}}}},
-            'query': {'query': f'kind : "{kind}"', 'language': 'kuery'}})
+            'query': {'query': _and(f'kind : "{kind}"', 'not tags : *' if tagged else ''), 'language': 'kuery'}})
         references.append({'id': TRACKS, 'name': 'layer_2_source_index_pattern', 'type': 'index-pattern'})
+    if tagged:
+        if tracks:
+            kind, _, track_tooltip = tracks
+            layers.append({
+                'id': f'{oid}-tagged-tracks', 'label': 'Tracks (getaggt)', 'type': 'GEOJSON_VECTOR', 'visible': True,
+                'alpha': 0.9, 'minZoom': 0, 'maxZoom': 24, 'includeInFitToBounds': False,
+                'sourceDescriptor': {'type': 'ES_SEARCH', 'id': f'{oid}-tagged-tracks-source', 'geoField': 'track',
+                                     'indexPatternRefName': 'layer_3_source_index_pattern', 'scalingType': 'LIMIT',
+                                     'tooltipProperties': ['tags', *track_tooltip], 'sortField': '@timestamp',
+                                     'sortOrder': 'desc', 'topHitsSplitField': '', 'topHitsSize': 1,
+                                     'applyGlobalQuery': True, 'applyGlobalTime': True, 'applyForceRefresh': True,
+                                     'filterByMapBounds': True},
+                'style': {'type': 'VECTOR', 'isTimeAware': True, 'properties': {
+                    'fillColor': _tag_color(), 'lineColor': _tag_color(),
+                    'lineWidth': {'type': 'STATIC', 'options': {'size': 3}}}},
+                'query': {'query': f'kind : "{kind}" and tags : *', 'language': 'kuery'}})
+            references.append({'id': TRACKS, 'name': 'layer_3_source_index_pattern', 'type': 'index-pattern'})
+        layers.append({
+            'id': f'{oid}-tagged-points', 'label': f'{label} (getaggt)', 'type': 'GEOJSON_VECTOR', 'visible': True,
+            'alpha': 1, 'minZoom': 0, 'maxZoom': 24, 'includeInFitToBounds': True,
+            'sourceDescriptor': {'type': 'ES_SEARCH', 'id': f'{oid}-tagged-source', 'geoField': geo_field,
+                                 'indexPatternRefName': 'layer_4_source_index_pattern', 'scalingType': 'LIMIT',
+                                 'tooltipProperties': ['tags', *tooltip], 'sortField': '@timestamp',
+                                 'sortOrder': 'desc', 'topHitsSplitField': '', 'topHitsSize': 1,
+                                 'applyGlobalQuery': True, 'applyGlobalTime': True, 'applyForceRefresh': True,
+                                 'filterByMapBounds': True},
+            'style': {'type': 'VECTOR', 'isTimeAware': True, 'properties': {
+                'fillColor': _tag_color(),
+                'lineColor': {'type': 'STATIC', 'options': {'color': '#FFFFFF'}},
+                'lineWidth': {'type': 'STATIC', 'options': {'size': 1}},
+                'iconSize': {'type': 'STATIC', 'options': {'size': 7}}}},
+            'query': {'query': _and(query, 'tags : *'), 'language': 'kuery'}})
+        references.append({'id': index, 'name': 'layer_4_source_index_pattern', 'type': 'index-pattern'})
     map_state = {'zoom': 6.6, 'center': {'lon': 8.23, 'lat': 46.8},
                  'timeFilters': {'from': 'now-24h', 'to': 'now'}, 'refreshConfig': {'isPaused': True, 'interval': 0},
                  'query': {'query': '', 'language': 'kuery'}, 'filters': [], 'settings': {}}
@@ -381,7 +438,10 @@ def pocsag() -> list[Obj]:
 
 
 def adsb() -> list[Obj]:
-    return dashboard('rm-dash-adsb', 'ADS-B', 'Flugzeuge auf 1090 MHz (Seite „ADS-B · AIS · ISM“, Reiter ADS-B)', [
+    return dashboard('rm-dash-adsb', 'ADS-B',
+                     'Flugzeuge auf 1090 MHz (Seite „ADS-B · AIS · ISM“, Reiter ADS-B). Getaggte Flugzeuge haben auf '
+                     'der Karte die Farbe ihres Tags; ein Klick auf die ICAO-Adresse öffnet das Taggen in RadioMoni, '
+                     'gefiltert wird mit dem Diagramm „Tags“ oder tags : "REGA".', [
         [(metric('rm-adsb-aircraft', 'Flugzeuge', ADSB, unique('icao', 'Flugzeuge')), 10, 7),
          (metric('rm-adsb-flights', 'Flugnummern', ADSB, unique('flight', 'Flugnummern')), 10, 7),
          (metric('rm-adsb-pos', 'Meldungen mit Position', ADSB, count('Mit Position'), 'position : *'), 10, 7),
@@ -390,8 +450,9 @@ def adsb() -> list[Obj]:
         [(geo_map('rm-adsb-map', 'ADS-B-Flugzeuge', ADSB, 'Flugzeuge',
                   ['flight', 'registration', 'aircraft_type', 'icao', 'position_source', 'empfaenger', 'altitude_ft',
                    'ground_speed_kt', 'squawk', 'origin', 'destination', '@timestamp'], '#6092C0',
-                  tracks=('adsb', '#3F6FA8', ['label', 'registration', 'aircraft_type', 'origin', 'destination',
-                                              'start', 'end', 'max_altitude_ft', 'distance_km'])), 30, 22),
+                  tracks=('adsb', '#3F6FA8', ['label', 'icao', 'registration', 'aircraft_type', 'origin',
+                                              'destination', 'start', 'end', 'max_altitude_ft', 'distance_km']),
+                  tagged=True), 30, 22),
          (table('rm-adsb-top', 'Flugzeuge', ADSB, 'icao', 'ICAO',
                 [count('Meldungen'), maximum('altitude_ft', 'Max. Höhe (ft)'), maximum('rssi', 'Max. RSSI')]), 18, 22)],
         [(timeline('rm-adsb-tl', 'Flugzeuge über die Zeit nach Empfänger', ADSB, split='empfaenger',
@@ -401,10 +462,15 @@ def adsb() -> list[Obj]:
         [(bars('rm-adsb-types', 'Häufigste Flugzeugtypen', ADSB, 'aircraft_type', 'Typ', 15), 16, 14),
          (bars('rm-adsb-opr', 'Häufigste Betreiber', ADSB, 'operator', 'Betreiber', 15), 16, 14),
          (histogram('rm-adsb-dist', 'Distanz (km)', ADSB, 'distance_km', 25, 'km'), 16, 14)],
+        [(bars('rm-adsb-tags', 'Tags (Klick filtert)', ADSB, 'tags', 'Tag', 20, value=unique('icao', 'Flugzeuge')),
+          16, 12),
+         (table('rm-adsb-tagged', 'Getaggte Flugzeuge', ADSB, 'icao', 'ICAO',
+                [count('Meldungen'), maximum('altitude_ft', 'Max. Höhe (ft)')], 50, 'tags : *'), 32, 12)],
         [(histogram('rm-adsb-alt-hist', 'Flughöhen (ft)', ADSB, 'altitude_ft', 5000, 'Fuss'), 48, 10)],
         [(search('rm-adsb-list', 'ADS-B – Meldungen', ADSB,
-                 ['empfaenger', 'position_source', 'icao', 'flight', 'registration', 'aircraft_type', 'origin',
-                  'destination', 'altitude_ft', 'ground_speed_kt', 'squawk', 'distance_km', 'rssi']), 48, 16)],
+                 ['empfaenger', 'position_source', 'icao', 'tags', 'flight', 'registration', 'aircraft_type',
+                  'origin', 'destination', 'altitude_ft', 'ground_speed_kt', 'squawk', 'distance_km', 'rssi']),
+          48, 16)],
     ])
 
 

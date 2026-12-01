@@ -104,6 +104,17 @@ Ein ADS-B-Empfänger von Jetvision ([Air!Squitter, Radarcape](https://wiki.jetvi
 - In Kibana zeigt das ADS-B-Dashboard die Aufteilung nach Ortung und Empfänger, Typen, Betreiber und Distanzen. Das Laufzeitfeld `empfaenger` zählt ältere Dokumente ohne `receiver` als `radiomoni`.
 - Die Karten der Kibana-Dashboards ADS-B, AIS und APRS zeigen die **Tracks**: Die Positionen eines Flugzeugs, Schiffs oder einer Station sind zu einer Linie verbunden ([configuration.md](configuration.md#tracks-auf-den-kibana-karten)). Eine Suche wie `icao : "4b1a2c"` oder `source_callsign : "HB9XYZ-9"` zeigt einen einzelnen Track.
 
+### Flugzeuge taggen
+
+Einzelne Flugzeuge lassen sich mit Tags markieren, z. B. `REGA`, `Swiss Air Force` oder `German Air Force`, um sie danach zu filtern und auf den Karten hervorzuheben.
+
+- **Taggen:** im Reiter ADS-B mit dem Stift in der Spalte *Tags* oder mit *Flugzeug taggen* (ICAO-Adresse von Hand, auch für Flugzeuge, die gerade nicht in der Luft sind). Bis zu 5 Tags pro Flugzeug, dazu Kennzeichen und Notiz. In Kibana ist die **ICAO-Adresse ein Link**; er öffnet diesen Dialog in RadioMoni (Kibana selbst kann keine Daten schreiben).
+- **Farbe:** Jedes Tag bekommt beim ersten Gebrauch eine feste Farbe (rot, orange, gelb, grün, türkis, violett, pink, braun), änderbar in der Liste *Getaggte Flugzeuge* unten auf der Seite. Ein Flugzeug hat die Farbe seines **ersten** Tags: auf der Karte von RadioMoni und in Kibana, dort für Punkte und Tracks.
+- **Filtern:** in RadioMoni mit den Chips *Alle / nur getaggte / <Tag>*, über die API mit `?tag=REGA` (`/decoders/adsb/latest`, `/decoders/adsb/search`). In Kibana mit einem Klick im Diagramm *Tags* oder mit einer Suche wie `tags : "REGA"`; die Tabelle *Getaggte Flugzeuge* listet alle getaggten Flugzeuge des Zeitraums.
+- **Anhalten:** Mit *Anhalten* bleiben Liste und Karte stehen, damit du in Ruhe schauen und taggen kannst. Die Aufzeichnung läuft im Hintergrund weiter (Kibana, Alarme); die Seite zeigt, wie viele Aktualisierungen sie zurückhält. *Fortsetzen* zeigt wieder den aktuellen Stand.
+- **Gespeichert** werden die Tags in Redis. Jede neue ADS-B-Meldung bekommt die Felder `tags`, `tag` (erstes Tag) und `tag_color`. Beim Speichern oder Entfernen schreibt RadioMoni die Felder auch in die schon gespeicherten Meldungen und Tracks dieses Flugzeugs; ein Tag gilt also rückwirkend.
+- Nach dem Update auf diese Version einmal `./scripts/setup-elk-users.sh` (Felder in den bestehenden Indizes) und `./scripts/import-kibana-dashboards.sh` ausführen.
+
 ## Repeater-Scan
 
 Hört die importierten FM-Relais nacheinander ab und misst Träger, Anzahl Durchgänge, Aktivität in % und Signalstärke.
@@ -255,6 +266,16 @@ A Jetvision ADS-B receiver ([Air!Squitter, Radarcape](https://wiki.jetvision.de/
 - It adds the columns registration, type, route, **position source** (ADS-B, MLAT, FLARM, TIS-B), receiver and distance. The map is coloured by position source.
 - One position per aircraft is stored at most every `AIRSQUITTER_STORE_SECONDS` (default 60 s) into `radio-adsb-*`, with `receiver` and `position_source`.
 - Alert rules apply, e.g. field *Squawk* equals `7700`.
+
+#### Tagging aircraft
+
+Single aircraft can be tagged, e.g. `REGA`, `Swiss Air Force` or `German Air Force`, to filter them and to highlight them on the maps.
+- **Tag:** in the ADS-B tab with the pencil in the *Tags* column or with *Tag aircraft* (ICAO address by hand, also for aircraft not in the air right now). Up to 5 tags per aircraft, plus registration and note. In Kibana the **ICAO address is a link** that opens this dialog in RadioMoni (Kibana itself cannot write data).
+- **Colour:** every tag gets a fixed colour on first use, changeable in the *Tagged aircraft* list at the bottom of the page. An aircraft has the colour of its **first** tag, on the RadioMoni map and in Kibana (points and tracks).
+- **Filter:** in RadioMoni with the chips *All / tagged only / <tag>*, in the API with `?tag=REGA`. In Kibana with a click in the *Tags* chart or a query such as `tags : "REGA"`.
+- **Pause:** *Pause* freezes the list and the map so you can look and tag at leisure. Recording goes on in the background (Kibana, alerts); the page shows how many updates it holds back. *Resume* shows the current state again.
+- Tags are kept in Redis. New ADS-B documents get `tags`, `tag` (first tag) and `tag_color`; saving or removing tags also rewrites the stored documents and tracks of that aircraft.
+- After updating, run `./scripts/setup-elk-users.sh` and `./scripts/import-kibana-dashboards.sh` once.
 
 ### Repeater scan
 

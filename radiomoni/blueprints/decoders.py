@@ -6,11 +6,11 @@ from typing import Any, Optional
 
 from flask import Blueprint, Response, jsonify
 
-from radiomoni import airsquitter
-from radiomoni.api_docs import api, parse_query
+from radiomoni import aircraft_tags, airsquitter
+from radiomoni.api_docs import api, parse_body, parse_query
 from radiomoni.errors import ApiError
 from radiomoni.decoders.external import DEFAULT_FREQUENCIES, TOOLS, tool_available
-from radiomoni.schemas import EventSearchQuery
+from radiomoni.schemas import AircraftTagModel, EventSearchQuery, TagColorModel
 from radiomoni.storage.base import get_storage
 
 decoders_bp = Blueprint('decoders', __name__)
@@ -24,6 +24,16 @@ def _receiver_filter(docs: list[dict[str, Any]], receiver: Optional[str]) -> lis
     if not receiver:
         return docs
     return [d for d in docs if (d.get('receiver') or OWN_RECEIVER) == receiver]
+
+
+def _tag_filter(docs: list[dict[str, Any]], tag: Optional[str]) -> list[dict[str, Any]]:
+    """ADS-B documents of aircraft with this tag (current tag list, case-insensitive)."""
+    if not tag:
+        return docs
+    wanted = tag.strip().lower()
+    icaos = {icao for icao, fields in aircraft_tags.tag_map().items()
+             if wanted in (t.lower() for t in fields['tags'])}
+    return [d for d in docs if str(d.get('icao') or '').upper() in icaos]
 
 
 @decoders_bp.get('/decoders')
@@ -52,10 +62,11 @@ def search(kind: str) -> Response:
         term['sensor_id'] = q.sensor_id
     if q.receiver and q.receiver != OWN_RECEIVER:
         term['receiver'] = q.receiver
-    limit = q.limit if q.receiver != OWN_RECEIVER else min(q.limit * 10, 5000)
+    post_filter = q.receiver == OWN_RECEIVER or bool(q.tag)
+    limit = min(q.limit * 10, 5000) if post_filter else q.limit
     results = get_storage().search_events(kind, hours=q.hours, limit=limit, term=term or None)
-    if q.receiver == OWN_RECEIVER:
-        hits = _receiver_filter(results['hits'], q.receiver)[:q.limit]
+    if post_filter:
+        hits = _tag_filter(_receiver_filter(results['hits'], q.receiver), q.tag)[:q.limit]
         return jsonify({'status': 'success', 'count': len(hits), 'results': hits})
     return jsonify({'status': 'success', 'count': results['total'], 'results': results['hits']})
 
@@ -68,7 +79,7 @@ def latest(kind: str) -> Response:
     q = parse_query(EventSearchQuery)
     key = {'adsb': 'icao', 'ais': 'mmsi', 'ism': 'sensor_id'}[kind]
     hits = get_storage().search_events(kind, hours=q.hours, limit=min(q.limit * 20, 5000))['hits']
-    hits = _receiver_filter(hits, q.receiver)
+    hits = _tag_filter(_receiver_filter(hits, q.receiver), q.tag)
     seen: dict[str, dict[str, Any]] = {}
     for doc in hits:  # newest first
         ident = str(doc.get(key) or '')
@@ -83,3 +94,46 @@ def latest(kind: str) -> Response:
      tags=['Decoders'])
 def airsquitter_status() -> Response:
     return jsonify({'status': 'success', **airsquitter.status()})
+
+
+@decoders_bp.get('/decoders/adsb/tags')
+@api('Tagged aircraft (e.g. REGA, Swiss Air Force) and the tags in use', tags=['Decoders'])
+def list_aircraft_tags() -> Response:
+    return jsonify({'status': 'success', 'aircraft': aircraft_tags.list_tags(), 'tags': aircraft_tags.names(),
+                    'colors': aircraft_tags.COLORS})
+
+
+@decoders_bp.put('/decoders/adsb/tags/<icao>')
+@api('Set the tags of one aircraft (ICAO address); also rewrites its stored documents and tracks',
+     tags=['Decoders'], body=AircraftTagModel)
+def save_aircraft_tags(icao: str) -> Response:
+    body = parse_body(AircraftTagModel)
+    try:
+        item = aircraft_tags.save(icao, body.tags, body.note, body.registration)
+    except ValueError as e:
+        raise ApiError(str(e), 400)
+    return jsonify({'status': 'success', 'aircraft': item})
+
+
+@decoders_bp.put('/decoders/adsb/tag-colors/<tag>')
+@api('Set the colour of a tag (map in Kibana and in the web UI); rewrites the aircraft whose first tag it is',
+     tags=['Decoders'], body=TagColorModel)
+def save_tag_color(tag: str) -> Response:
+    color = parse_body(TagColorModel).color
+    try:
+        changed = aircraft_tags.set_color(tag, color)
+    except ValueError as e:
+        raise ApiError(str(e), 400)
+    return jsonify({'status': 'success', 'tag': tag, 'color': color, 'aircraft': changed})
+
+
+@decoders_bp.delete('/decoders/adsb/tags/<icao>')
+@api('Remove all tags of one aircraft', tags=['Decoders'], responses={404: 'Not found'})
+def delete_aircraft_tags(icao: str) -> Response:
+    try:
+        removed = aircraft_tags.delete(icao)
+    except ValueError as e:
+        raise ApiError(str(e), 400)
+    if not removed:
+        raise ApiError('Aircraft has no tags', 404)
+    return jsonify({'status': 'success'})

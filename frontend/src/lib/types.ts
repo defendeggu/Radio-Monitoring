@@ -206,8 +206,28 @@ export interface Aircraft {
   origin?: string | null;
   destination?: string | null;
   distance_km?: number | null;
+  /** aircraft tags (stored documents only; the live list gets them from /decoders/adsb/tags) */
+  tags?: string[];
+  tag_color?: string;
   timestamp?: string;
   '@timestamp'?: string;
+}
+
+/** One tagged aircraft (GET /decoders/adsb/tags) */
+export interface AircraftTag {
+  icao: string;
+  tags: string[];
+  note?: string;
+  registration?: string | null;
+  updated_at?: string;
+}
+
+export interface AircraftTagList {
+  aircraft: AircraftTag[];
+  /** tags in use: colour name and number of aircraft */
+  tags: { tag: string; aircraft: number; color: string }[];
+  /** colour name -> hex */
+  colors: Record<string, string>;
 }
 
 export interface AirSquitterStatus {

@@ -17,7 +17,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Iterable, Optional
 
-from radiomoni.storage.base import EVENT_KINDS, PUT_KINDS, StorageBackend, aprs_stored, prepare_aprs
+from radiomoni.storage.base import EVENT_KINDS, PUT_KINDS, StorageBackend, aprs_stored, prepare_aprs, prepare_event
 
 logger = logging.getLogger(__name__)
 
@@ -366,7 +366,14 @@ class SQLiteStorage(StorageBackend):
     def index_event(self, kind: str, doc: dict[str, Any]) -> Optional[str]:
         if kind not in EVENT_KINDS:
             raise ValueError(f"Unknown event kind: {kind}")
-        return self._insert(kind, doc)
+        return self._insert(kind, prepare_event(kind, doc))
+
+    def retag_aircraft(self, icao: str, fields: Optional[dict[str, Any]]) -> int:
+        with self._conn() as conn:
+            cur = conn.execute(
+                "UPDATE docs SET data = json_patch(json_remove(data, '$.tags', '$.tag', '$.tag_color'), json(?)) "
+                "WHERE kind = 'adsb' AND json_extract(data, '$.icao') = ?", (json.dumps(fields or {}), icao))
+            return int(cur.rowcount)
 
     def search_events(self, kind: str, hours: int = 24, limit: int = 100,
                       term: Optional[dict[str, Any]] = None) -> dict[str, Any]:

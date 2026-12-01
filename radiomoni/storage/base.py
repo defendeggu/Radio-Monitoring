@@ -54,6 +54,17 @@ def aprs_stored(doc: dict[str, Any]) -> None:
         pass
 
 
+def prepare_event(kind: str, doc: dict[str, Any]) -> dict[str, Any]:
+    """Before storing an event document: ADS-B gets the tags of its aircraft (radiomoni/aircraft_tags.py)."""
+    if kind == 'adsb':
+        try:
+            from radiomoni import aircraft_tags
+            aircraft_tags.apply(doc)
+        except Exception:  # tags must never break storing
+            pass
+    return doc
+
+
 class StorageBackend(ABC):
     """Interface every storage backend implements."""
 
@@ -141,6 +152,11 @@ class StorageBackend(ABC):
     @abstractmethod
     def search_events(self, kind: str, hours: int = 24, limit: int = 100,
                       term: Optional[dict[str, Any]] = None) -> dict[str, Any]: ...
+
+    def retag_aircraft(self, icao: str, fields: Optional[dict[str, Any]]) -> int:
+        """Set tags / tag / tag_color on the stored ADS-B documents (and tracks) of one aircraft; None removes them.
+        Returns the number of documents changed (Elasticsearch: started in the background, -1)."""
+        return 0
 
     @abstractmethod
     def put_docs(self, kind: str, docs: list[dict[str, Any]], replace: bool = False) -> int:

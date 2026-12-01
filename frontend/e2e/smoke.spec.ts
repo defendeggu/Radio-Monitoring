@@ -582,3 +582,128 @@ test('ADS-B: AirSquitter aircraft with MLAT / FLARM and receiver filter', async 
   await page.getByRole('button', { name: 'eigener Empfänger', exact: true }).click();
   await expect(rows).toHaveCount(1);
 });
+
+test('ADS-B: tag an aircraft, filter by tag, link from Kibana opens the dialog', async ({ page }) => {
+  let tagged: { icao: string; tags: string[]; note?: string; registration?: string | null }[] = [
+    { icao: '45B86F', tags: ['Swiss Air Force'], registration: 'OY-TST' },
+  ];
+  const saved: { path: string; body: unknown }[] = [];
+  await page.route('**/api/decoders**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname.replace(/^\/api/, '');
+    const json = (body: unknown) => ({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(body),
+    });
+    if (path === '/decoders/adsb/tags')
+      return route.fulfill(
+        json({
+          aircraft: tagged,
+          tags: [...new Set(tagged.flatMap((a) => a.tags))].map((tag, i) => ({
+            tag,
+            aircraft: tagged.filter((a) => a.tags.includes(tag)).length,
+            color: ['orange', 'rot'][i] ?? 'gelb',
+          })),
+          colors: { rot: '#DC2626', orange: '#EA580C', gelb: '#CA8A04' },
+        }),
+      );
+    if (req.method() === 'PUT' && path.startsWith('/decoders/adsb/tags/')) {
+      const body = req.postDataJSON() as { tags: string[]; note: string; registration: string | null };
+      saved.push({ path, body });
+      const icao = path.split('/').pop()!;
+      tagged = [...tagged.filter((a) => a.icao !== icao), { icao, ...body }];
+      return route.fulfill(json({ status: 'success' }));
+    }
+    if (path === '/decoders/adsb/latest')
+      return route.fulfill(
+        json({
+          results: [
+            {
+              icao: '4B1A2C',
+              flight: 'REGA1',
+              registration: 'HB-ZRC',
+              latitude: 46.9,
+              longitude: 7.4,
+              distance_km: 3,
+            },
+            { icao: '45B86F', registration: 'OY-TST', latitude: 47.7, longitude: 10.1, distance_km: 160 },
+          ],
+        }),
+      );
+    if (path === '/decoders') return route.fulfill(json({ decoders: [] }));
+    return route.fulfill(json({}));
+  });
+  await page.goto('/#/decoders');
+  const rows = page.locator('table').first().locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText('Swiss Air Force');
+
+  // tag REGA1 through the pencil in its row
+  await page.getByRole('button', { name: 'Tags von 4B1A2C bearbeiten' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('ICAO')).toHaveValue('4B1A2C');
+  await expect(dialog.getByLabel('Kennzeichen')).toHaveValue('HB-ZRC');
+  await dialog.getByLabel('Tags').fill('REGA');
+  await dialog.getByLabel('Tags').press('Enter');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  expect(saved[0]).toEqual({
+    path: '/decoders/adsb/tags/4B1A2C',
+    body: { tags: ['REGA'], note: '', registration: 'HB-ZRC' },
+  });
+  await expect(rows.first()).toContainText('REGA');
+
+  // filter by tag
+  await page.getByRole('button', { name: 'Swiss Air Force', exact: true }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('45B86F');
+  await page.getByRole('button', { name: 'nur getaggte' }).click();
+  await expect(rows).toHaveCount(2);
+
+  // the ICAO link in Kibana: the dialog opens with the current tags
+  await page.goto('/#/decoders?icao=45b86f');
+  await expect(page.getByRole('dialog').getByLabel('ICAO')).toHaveValue('45B86F');
+  await expect(page.getByRole('dialog')).toContainText('Swiss Air Force');
+});
+
+test('ADS-B: pause holds list and map back, resume shows the held snapshot', async ({ page }) => {
+  let snapshot: unknown[] = [];
+  await page.route('**/api/events**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: snapshot.length
+        ? `data: ${JSON.stringify({ type: 'adsb_snapshot', time: '', data: { receiver: 'radiomoni', aircraft: snapshot } })}\n\n`
+        : 'retry: 3000\n\n',
+    }),
+  );
+  await page.route('**/api/decoders/adsb/latest**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        results: [{ icao: '4B1A2C', flight: 'REGA1', latitude: 46.9, longitude: 7.4 }],
+      }),
+    }),
+  );
+  await page.goto('/#/decoders');
+  const rows = page.locator('table').first().locator('tbody tr');
+  await expect(rows).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Anhalten' }).click();
+  snapshot = [
+    { icao: '4B1A2C', flight: 'REGA1', latitude: 46.9, longitude: 7.4 },
+    { icao: 'ABCDEF', flight: 'LIVE2', latitude: 47, longitude: 8 },
+  ];
+  // the stream reconnects every second and delivers the snapshot; the view stays as it was
+  await expect(page.getByRole('status').filter({ hasText: 'Angehalten seit' })).toContainText(
+    /[1-9]\d* Aktualisierungen/,
+    { timeout: 10_000 },
+  );
+  await expect(rows).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Fortsetzen' }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText('LIVE2');
+});

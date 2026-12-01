@@ -17,7 +17,7 @@ from elasticsearch import Elasticsearch
 from elasticsearch.exceptions import NotFoundError
 
 from radiomoni import config, recording_links
-from radiomoni.storage.base import EVENT_KINDS, PUT_KINDS, StorageBackend, aprs_stored, prepare_aprs
+from radiomoni.storage.base import EVENT_KINDS, PUT_KINDS, StorageBackend, aprs_stored, prepare_aprs, prepare_event
 
 logger = logging.getLogger(__name__)
 
@@ -404,6 +404,7 @@ class ElasticsearchService(StorageBackend):
         """Index an ADS-B/AIS/ISM/alert document directly into a daily index"""
         if kind not in EVENT_KINDS:
             raise ValueError(f"Unknown event kind: {kind}")
+        prepare_event(kind, doc)
         doc.setdefault('uuid', str(uuid.uuid4()))
         doc.setdefault('@timestamp', doc.get('timestamp') or _now())
         if doc.get('latitude') is not None and doc.get('longitude') is not None:
@@ -411,6 +412,19 @@ class ElasticsearchService(StorageBackend):
         index = f"radio-{kind}-{datetime.now(timezone.utc):%Y.%m.%d}"
         self.es_client.index(index=index, id=doc['uuid'], document=doc)
         return cast(Optional[str], doc['uuid'])
+
+    def retag_aircraft(self, icao: str, fields: Optional[Dict[str, Any]]) -> int:
+        """Rewrite tags / tag / tag_color of one aircraft in radio-adsb-* and its ADS-B tracks (in the background)."""
+        script = {'lang': 'painless', 'params': {'fields': fields or {}},
+                  'source': "ctx._source.remove('tags'); ctx._source.remove('tag'); ctx._source.remove('tag_color'); "
+                            "ctx._source.putAll(params.fields);"}
+        for index, query in ((INDEX_PATTERNS['adsb'], {'term': {'icao': icao}}),
+                             ('radio-tracks-*', {'bool': {'filter': [{'term': {'kind': 'adsb'}},
+                                                                     {'term': {'icao': icao}}]}})):
+            self.es_client.update_by_query(index=index, query=query, script=script, conflicts='proceed',
+                                           allow_no_indices=True, ignore_unavailable=True,
+                                           wait_for_completion=False)
+        return -1
 
     def update_aprs(self, doc_id: str, timestamp: Optional[str], fields: Dict[str, Any]) -> bool:
         """Partial update of an APRS document: first in the daily index of its timestamp, else searched."""

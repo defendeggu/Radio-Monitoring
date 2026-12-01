@@ -4,6 +4,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+### Neu
+- **Flugzeuge taggen** (ADS-B): einzelne Flugzeuge mit bis zu 5 Tags markieren, z. B. `REGA`, `Swiss Air Force`, `German Air Force` ([usage.md](docs/usage.md#flugzeuge-taggen)).
+  - Reiter ADS-B: Spalte *Tags* mit Stift, Dialog *Flugzeug taggen*, Filter *Alle / nur getaggte / <Tag>*, Liste *Getaggte Flugzeuge* mit der Farbe jedes Tags.
+  - *Anhalten / Fortsetzen*: Liste und Karte bleiben stehen, um in Ruhe zu taggen; die Aufzeichnung läuft im Hintergrund weiter.
+  - Farbe: jedes Tag hat eine feste, änderbare Farbe; ein Flugzeug erscheint in der Farbe seines ersten Tags, auf der Karte von RadioMoni und in Kibana (eigene Ebenen für getaggte Punkte und Tracks über den anderen).
+  - Kibana, Dashboard ADS-B: Diagramm *Tags* (Klick filtert), Tabelle *Getaggte Flugzeuge*, Spalte `tags` in der Liste. Die ICAO-Adresse ist in `radio-adsb-*` und `radio-tracks-*` ein Link auf den Dialog in RadioMoni.
+  - Neue Felder `tags`, `tag`, `tag_color` in `radio-adsb-*` und `radio-tracks-*` (Templates, Version 7 bzw. 3). Tags gelten rückwirkend: Speichern oder Entfernen schreibt die gespeicherten Meldungen und Tracks des Flugzeugs neu.
+  - API: `GET /decoders/adsb/tags`, `PUT`/`DELETE /decoders/adsb/tags/<icao>`, `PUT /decoders/adsb/tag-colors/<tag>`, Parameter `tag` bei `/decoders/adsb/latest` und `/search`.
+  - Update: Images neu bauen, dann `./scripts/setup-elk-users.sh` und `./scripts/import-kibana-dashboards.sh`.
+
 ## [5.9.5] – 2026-11-30
 
 ### Geändert

@@ -562,4 +562,28 @@ export const en: Record<string, string> = {
   'AirSquitter: noch keine Daten': 'AirSquitter: no data yet',
   'ICAO / Kennzeichen': 'ICAO / registration',
   'ohne Ortung': 'no position source',
+  // aircraft tags
+  Tags: 'Tags',
+  'Flugzeug taggen': 'Tag aircraft',
+  Anhalten: 'Pause',
+  Fortsetzen: 'Resume',
+  'Angehalten seit {time} · {n} Aktualisierungen zurückgehalten, die Aufzeichnung läuft weiter':
+    'Paused since {time} · {n} updates held back, recording continues',
+  'Liste und Karte anhalten; die Daten werden im Hintergrund weiter gespeichert':
+    'Pause the list and map; the data keeps being stored in the background',
+  'Tags bearbeiten': 'Edit tags',
+  'Tags von {icao} bearbeiten': 'Edit tags of {icao}',
+  'Tags von {icao} entfernen': 'Remove tags of {icao}',
+  'Tags von {icao} entfernt': 'Tags of {icao} removed',
+  'Tags von {icao} gespeichert': 'Tags of {icao} saved',
+  '{tag} entfernen': 'Remove {tag}',
+  'Noch keine Tags': 'No tags yet',
+  'z. B. REGA, Swiss Air Force – Enter fügt hinzu': 'e.g. REGA, Swiss Air Force – Enter adds',
+  'Gilt auch für die bereits gespeicherten Meldungen und Tracks dieses Flugzeugs (Kibana).':
+    'Also applies to the messages and tracks of this aircraft already stored (Kibana).',
+  'Alle Tags entfernen': 'Remove all tags',
+  'nur getaggte': 'tagged only',
+  'Getaggte Flugzeuge': 'Tagged aircraft',
+  'Farbe von {tag}': 'Colour of {tag}',
+  Geändert: 'Changed',
 };

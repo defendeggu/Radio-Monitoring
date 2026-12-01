@@ -48,7 +48,7 @@ class Kind:
 KINDS = {
     'adsb': Kind('adsb', 'radio-adsb-*', 'icao', 10 * 60, 1500.0,
                  ('flight', 'registration', 'aircraft_type', 'operator', 'origin', 'destination', 'receiver',
-                  'position_source')),
+                  'position_source', 'tags', 'tag', 'tag_color')),
     'ais': Kind('ais', 'radio-ais-*', 'mmsi', 30 * 60, 120.0, ('shipname', 'callsign', 'destination')),
     'aprs': Kind('aprs', 'radio-aprs-*', 'source_callsign', 30 * 60, 1000.0,
                  ('symbol', 'symbol_id', 'reception'), exclude='object_name'),
