@@ -84,7 +84,7 @@ def test_api(client):
     client.put('/decoders/adsb/tags/4B7001', json={'tags': ['Swiss Air Force']})
     data = client.get('/decoders/adsb/tags').get_json()
     assert [a['icao'] for a in data['aircraft']] == ['4B1A2C', '4B1A2D', '4B7001']
-    assert data['tags'][0] == {'tag': 'REGA', 'aircraft': 2, 'color': 'rot'}
+    assert data['tags'][0] == {'tag': 'REGA', 'aircraft': 2, 'rules': 0, 'color': 'rot'}
     assert data['colors']['rot'].startswith('#')
     r = client.put('/decoders/adsb/tag-colors/Swiss Air Force', json={'color': 'tuerkis'})
     assert r.status_code == 200 and r.get_json()['aircraft'] == ['4B7001']
@@ -130,3 +130,58 @@ def test_retag_retries_skipped_documents_with_the_current_state(monkeypatch):
     calls.clear()
     assert aircraft_tags.set_color('rega', 'gelb') == ['4B32FD', '4B3301']
     assert calls == [(['4B32FD', '4B3301'], {'tag_color': 'gelb'})] * 2     # one call for all aircraft, repeated once
+
+
+@pytest.mark.parametrize('value, expected', [('4b7f', ('4B7F00', '4B7FFF')), ('4B', ('4B0000', '4BFFFF')),
+                                             ('4B7F00 - 4B7F7F', ('4B7F00', '4B7F7F')), ('4B7F00', ('4B7F00', '4B7F00'))])
+def test_parse_range(value, expected):
+    assert aircraft_tags.parse_range(value) == expected
+
+
+@pytest.mark.parametrize('value', ['', 'XYZ', '4B7F-4B7FFF', '4B7FFF-4B7F00', '4B7F001'])
+def test_parse_range_invalid(value):
+    with pytest.raises(ValueError):
+        aircraft_tags.parse_range(value)
+
+
+def test_rule_tags_a_range_new_and_stored():
+    _store('4B7F10')                          # stored before the rule
+    _store('4B7E99')                          # outside the range
+    aircraft_tags.save('4B7F20', ['Patrouille Suisse'])     # own tags take precedence
+    _store('4B7F20')
+    rule = aircraft_tags.save_rule('4b7f', ['Swiss Air Force'], note='Militärblock')
+    assert rule['id'] == '4B7F00-4B7FFF'
+    assert _stored('4B7F10')[0]['tags'] == ['Swiss Air Force']           # rewritten retroactively
+    assert 'tags' not in _stored('4B7E99')[0]
+    assert _stored('4B7F20')[0]['tags'] == ['Patrouille Suisse']
+    _store('4B7FEE')                                                      # never received before
+    assert _stored('4B7FEE')[0]['tag'] == 'Swiss Air Force'
+    # a narrower rule leads, the wider one adds its tags
+    aircraft_tags.save_rule('4B7FE0-4B7FEF', ['Helikopter'])
+    _store('4B7FE1')
+    assert _stored('4B7FE1')[0]['tags'] == ['Helikopter', 'Swiss Air Force']
+    assert _stored('4B7FEE')[0]['tags'] == ['Helikopter', 'Swiss Air Force']
+    # colour change reaches the aircraft tagged by a rule
+    assert '4B7F10' in aircraft_tags.set_color('Swiss Air Force', 'oliv')
+    assert _stored('4B7F10')[0]['tag_color'] == 'oliv'
+    # removing the own tags falls back to the rule, removing the rule removes the tags
+    aircraft_tags.delete('4B7F20')
+    assert _stored('4B7F20')[0]['tags'] == ['Swiss Air Force']
+    assert aircraft_tags.delete_rule('4B7F00-4B7FFF')
+    assert 'tags' not in _stored('4B7F10')[0]
+    assert _stored('4B7FE1')[0]['tags'] == ['Helikopter']
+
+
+def test_rule_api(client):
+    r = client.put('/decoders/adsb/tag-rules', json={'range': '4B7F', 'tags': ['Swiss Air Force']})
+    assert r.status_code == 200 and r.get_json()['rule']['id'] == '4B7F00-4B7FFF'
+    assert client.put('/decoders/adsb/tag-rules', json={'range': 'nope', 'tags': ['x']}).status_code == 400
+    assert client.put('/decoders/adsb/tag-rules', json={'range': '4B7F', 'tags': []}).status_code == 400
+    data = client.get('/decoders/adsb/tags').get_json()
+    assert [r['id'] for r in data['rules']] == ['4B7F00-4B7FFF']
+    assert data['tags'] == [{'tag': 'Swiss Air Force', 'aircraft': 0, 'rules': 1, 'color': data['tags'][0]['color']}]
+    _store('4B7F42')
+    found = client.get('/decoders/adsb/latest', query_string={'tag': 'swiss air force'}).get_json()['results']
+    assert [d['icao'] for d in found] == ['4B7F42']
+    assert client.delete('/decoders/adsb/tag-rules/4B7F00-4B7FFF').status_code == 200
+    assert client.delete('/decoders/adsb/tag-rules/4B7F00-4B7FFF').status_code == 404

@@ -565,6 +565,17 @@ export const en: Record<string, string> = {
   // aircraft tags
   Tags: 'Tags',
   'Flugzeug taggen': 'Tag aircraft',
+  'Regeln (ICAO-Bereich)': 'Rules (ICAO range)',
+  'Ein Bereich von ICAO-Adressen bekommt Tags, auch für Flugzeuge, die noch nie empfangen wurden, z. B. 4B7F für den Block der Schweizer Luftwaffe. Eigene Tags eines Flugzeugs gehen vor; gilt auch rückwirkend.':
+    'A range of ICAO addresses gets tags, also for aircraft never received before, e.g. 4B7F for the block of the Swiss Air Force. Tags of a single aircraft take precedence; also applies retroactively.',
+  'ICAO-Bereich': 'ICAO range',
+  'Tags, mit Komma getrennt': 'Tags, separated by commas',
+  'Tags der Regel': 'Tags of the rule',
+  'Regel speichern': 'Save rule',
+  'Regel für {range} gespeichert': 'Rule for {range} saved',
+  'Regel {range} entfernt': 'Rule {range} removed',
+  'Regel {range} entfernen': 'Remove rule {range}',
+  '{n} Regeln': '{n} rules',
   Anhalten: 'Pause',
   Fortsetzen: 'Resume',
   'Angehalten seit {time} · {n} Aktualisierungen zurückgehalten, die Aufzeichnung läuft weiter':

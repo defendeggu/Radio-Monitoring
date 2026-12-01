@@ -10,7 +10,7 @@ from radiomoni import aircraft_tags, airsquitter
 from radiomoni.api_docs import api, parse_body, parse_query
 from radiomoni.errors import ApiError
 from radiomoni.decoders.external import DEFAULT_FREQUENCIES, TOOLS, tool_available
-from radiomoni.schemas import AircraftTagModel, EventSearchQuery, TagColorModel
+from radiomoni.schemas import AircraftTagModel, EventSearchQuery, TagColorModel, TagRuleModel
 from radiomoni.storage.base import get_storage
 
 decoders_bp = Blueprint('decoders', __name__)
@@ -31,9 +31,8 @@ def _tag_filter(docs: list[dict[str, Any]], tag: Optional[str]) -> list[dict[str
     if not tag:
         return docs
     wanted = tag.strip().lower()
-    icaos = {icao for icao, fields in aircraft_tags.tag_map().items()
-             if wanted in (t.lower() for t in fields['tags'])}
-    return [d for d in docs if str(d.get('icao') or '').upper() in icaos]
+    return [d for d in docs
+            if wanted in (t.lower() for t in (aircraft_tags.fields_for(str(d.get('icao') or '')) or {}).get('tags', []))]
 
 
 @decoders_bp.get('/decoders')
@@ -99,8 +98,33 @@ def airsquitter_status() -> Response:
 @decoders_bp.get('/decoders/adsb/tags')
 @api('Tagged aircraft (e.g. REGA, Swiss Air Force) and the tags in use', tags=['Decoders'])
 def list_aircraft_tags() -> Response:
-    return jsonify({'status': 'success', 'aircraft': aircraft_tags.list_tags(), 'tags': aircraft_tags.names(),
-                    'colors': aircraft_tags.COLORS})
+    return jsonify({'status': 'success', 'aircraft': aircraft_tags.list_tags(), 'rules': aircraft_tags.list_rules(),
+                    'tags': aircraft_tags.names(), 'colors': aircraft_tags.COLORS})
+
+
+@decoders_bp.put('/decoders/adsb/tag-rules')
+@api('Give tags to all aircraft of an ICAO range (prefix 4B7F or 4B7F00-4B7FFF); replaces a rule with the same '
+     'range and rewrites the stored documents of the range. Tags of single aircraft take precedence.',
+     tags=['Decoders'], body=TagRuleModel)
+def save_tag_rule() -> Response:
+    body = parse_body(TagRuleModel)
+    try:
+        rule = aircraft_tags.save_rule(body.range, body.tags, body.note)
+    except ValueError as e:
+        raise ApiError(str(e), 400)
+    return jsonify({'status': 'success', 'rule': rule})
+
+
+@decoders_bp.delete('/decoders/adsb/tag-rules/<rule_id>')
+@api('Remove a rule (id: 4B7F00-4B7FFF)', tags=['Decoders'], responses={404: 'Not found'})
+def delete_tag_rule(rule_id: str) -> Response:
+    try:
+        removed = aircraft_tags.delete_rule(rule_id)
+    except ValueError as e:
+        raise ApiError(str(e), 400)
+    if not removed:
+        raise ApiError('No such rule', 404)
+    return jsonify({'status': 'success'})
 
 
 @decoders_bp.put('/decoders/adsb/tags/<icao>')

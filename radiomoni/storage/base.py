@@ -159,6 +159,10 @@ class StorageBackend(ABC):
         Returns the number of documents skipped because they changed meanwhile (to be retried)."""
         return 0
 
+    def aircraft_in_range(self, first: str, last: str) -> list[str]:
+        """ICAO addresses from `first` to `last` (6 upper-case hex digits) with stored ADS-B documents."""
+        return []
+
     @abstractmethod
     def put_docs(self, kind: str, docs: list[dict[str, Any]], replace: bool = False) -> int:
         """Write documents with fixed ids (uuid), idempotent: the same id again replaces it.

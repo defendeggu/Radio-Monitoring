@@ -707,3 +707,65 @@ test('ADS-B: pause holds list and map back, resume shows the held snapshot', asy
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(1)).toContainText('LIVE2');
 });
+
+test('ADS-B: a rule tags all aircraft of an ICAO range', async ({ page }) => {
+  let rules: { id: string; from: string; to: string; tags: string[]; note?: string }[] = [];
+  const saved: unknown[] = [];
+  await page.route('**/api/decoders**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname.replace(/^\/api/, '');
+    const json = (body: unknown) => ({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(body),
+    });
+    if (path === '/decoders/adsb/tags')
+      return route.fulfill(
+        json({
+          aircraft: [{ icao: '4B7F20', tags: ['Patrouille Suisse'] }],
+          rules,
+          tags: [
+            { tag: 'Patrouille Suisse', aircraft: 1, rules: 0, color: 'rot' },
+            ...(rules.length ? [{ tag: 'Swiss Air Force', aircraft: 0, rules: 1, color: 'oliv' }] : []),
+          ],
+          colors: { rot: '#DC2626', oliv: '#6B8E23' },
+        }),
+      );
+    if (req.method() === 'PUT' && path === '/decoders/adsb/tag-rules') {
+      saved.push(req.postDataJSON());
+      rules = [
+        { id: '4B7F00-4B7FFF', from: '4B7F00', to: '4B7FFF', tags: ['Swiss Air Force'], note: 'Block' },
+      ];
+      return route.fulfill(json({ status: 'success' }));
+    }
+    if (path === '/decoders/adsb/latest')
+      return route.fulfill(
+        json({
+          results: [
+            { icao: '4B7FAC', registration: 'A-103', latitude: 46.9, longitude: 7.4, distance_km: 1 },
+            { icao: '4B7F20', latitude: 46.8, longitude: 7.3, distance_km: 2 },
+            { icao: '4B1A2C', registration: 'HB-ZRC', latitude: 47, longitude: 8, distance_km: 3 },
+          ],
+        }),
+      );
+    if (path === '/decoders') return route.fulfill(json({ decoders: [] }));
+    return route.fulfill(json({}));
+  });
+  await page.goto('/#/decoders');
+  const rows = page.locator('table').first().locator('tbody tr');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).not.toContainText('Swiss Air Force');
+
+  await page.getByLabel('ICAO-Bereich').fill('4b7f');
+  await page.getByLabel('Tags der Regel').fill('Swiss Air Force');
+  await page.getByRole('button', { name: 'Regel speichern' }).click();
+  expect(saved).toEqual([{ range: '4b7f', tags: ['Swiss Air Force'], note: '' }]);
+  await expect(page.getByRole('cell', { name: '4B7F00–4B7FFF' })).toBeVisible();
+  // in the range: tagged by the rule; own tags take precedence; outside: untagged
+  await expect(rows.nth(0)).toContainText('Swiss Air Force');
+  await expect(rows.nth(1)).toContainText('Patrouille Suisse');
+  await expect(rows.nth(1)).not.toContainText('Swiss Air Force');
+  await expect(rows.nth(2)).not.toContainText('Swiss Air Force');
+  await page.getByRole('button', { name: 'Swiss Air Force' }).first().click();
+  await expect(rows).toHaveCount(1);
+});

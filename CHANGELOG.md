@@ -4,6 +4,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+### Neu
+- **Tag-Regeln für ICAO-Bereiche** (ADS-B): Ein ganzer Adressbereich bekommt Tags, z. B. `4B7F` (`4B7F00-4B7FFF`, der Block der Schweizer Luftwaffe) mit `Swiss Air Force` ([usage.md](docs/usage.md#flugzeuge-taggen)).
+  - Die Regel gilt für jedes Flugzeug des Bereichs, auch für noch nie empfangene, und rückwirkend für die gespeicherten Meldungen und Tracks. Eigene Tags eines Flugzeugs gehen vor; mehrere Regeln zählen zusammen, der engste Bereich zuerst.
+  - Reiter ADS-B: Abschnitt *Regeln (ICAO-Bereich)*; der Tag-Filter und die Karte berücksichtigen die Regeln.
+  - API: `PUT /decoders/adsb/tag-rules`, `DELETE /decoders/adsb/tag-rules/<von>-<bis>`; `GET /decoders/adsb/tags` liefert zusätzlich `rules`.
+
 ## [5.10.2] – 2026-12-01
 
 ### Sicherheit

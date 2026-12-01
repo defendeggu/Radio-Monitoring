@@ -431,6 +431,27 @@ class ElasticsearchService(StorageBackend):
             skipped += int(r.get('version_conflicts') or 0)
         return skipped
 
+    def aircraft_in_range(self, first: str, last: str) -> List[str]:
+        """ICAO addresses of a range in radio-adsb-* (keyword range: 6 upper-case hex digits sort like numbers)."""
+        out: List[str] = []
+        after: Optional[Dict[str, Any]] = None
+        while True:
+            composite: Dict[str, Any] = {'size': 1000, 'sources': [{'icao': {'terms': {'field': 'icao'}}}]}
+            if after:
+                composite['after'] = after
+            try:
+                r = self.es_client.search(index=INDEX_PATTERNS['adsb'], size=0, allow_no_indices=True,
+                                          ignore_unavailable=True,
+                                          query={'range': {'icao': {'gte': first, 'lte': last}}},
+                                          aggs={'icao': {'composite': composite}})
+            except NotFoundError:
+                return out
+            agg = r['aggregations']['icao']
+            out += [b['key']['icao'] for b in agg['buckets']]
+            after = agg.get('after_key')
+            if not agg['buckets'] or not after:
+                return out
+
     def update_aprs(self, doc_id: str, timestamp: Optional[str], fields: Dict[str, Any]) -> bool:
         """Partial update of an APRS document: first in the daily index of its timestamp, else searched."""
         index = None

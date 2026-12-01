@@ -57,7 +57,7 @@
   const OWN = 'radiomoni';
   const receiverOf = (a: Aircraft) => a.receiver || OWN;
   // aircraft tags (REGA, Swiss Air Force …): the colour of the first tag on the map, also in Kibana
-  let tagList = $state<AircraftTagList>({ aircraft: [], tags: [], colors: {} });
+  let tagList = $state<AircraftTagList>({ aircraft: [], rules: [], tags: [], colors: {} });
   let tagFilter = $state(''); // '' all, '*' tagged only, else one tag
   let tagDialog = $state(false);
   let tagTarget = $state<{ icao: string; registration: string }>({ icao: '', registration: '' });
@@ -66,7 +66,52 @@
     const name = tagList.tags.find((x) => x.tag.toLowerCase() === tag.toLowerCase())?.color;
     return (name && tagList.colors[name]) || '#DC2626';
   };
-  const tagsOf = (icao: string): string[] => tagsByIcao[icao.toUpperCase()]?.tags ?? [];
+  // rules: narrowest range first, as in the API (radiomoni/aircraft_tags.py)
+  const rulesByWidth = $derived(
+    [...tagList.rules].sort(
+      (a, b) => parseInt(a.to, 16) - parseInt(a.from, 16) - (parseInt(b.to, 16) - parseInt(b.from, 16)),
+    ),
+  );
+  const tagsOf = (icao: string): string[] => {
+    const code = icao.toUpperCase();
+    const own = tagsByIcao[code]?.tags;
+    if (own?.length) return own;
+    const out: string[] = [];
+    for (const r of rulesByWidth)
+      if (r.from <= code && code <= r.to)
+        for (const tag of r.tags) if (!out.some((x) => x.toLowerCase() === tag.toLowerCase())) out.push(tag);
+    return out.slice(0, 5);
+  };
+  let ruleRange = $state('');
+  let ruleTags = $state('');
+  let ruleNote = $state('');
+  async function saveRule(e: SubmitEvent) {
+    e.preventDefault();
+    try {
+      await api.put('/decoders/adsb/tag-rules', {
+        range: ruleRange,
+        tags: ruleTags
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean),
+        note: ruleNote,
+      });
+      toasts.push(t('Regel für {range} gespeichert', { range: ruleRange.toUpperCase() }), 'success');
+      ruleRange = ruleTags = ruleNote = '';
+      await loadTags();
+    } catch (err) {
+      toasts.error(err);
+    }
+  }
+  async function removeRule(id: string) {
+    try {
+      await api.del(`/decoders/adsb/tag-rules/${id}`);
+      toasts.push(t('Regel {range} entfernt', { range: id }), 'success');
+      await loadTags();
+    } catch (err) {
+      toasts.error(err);
+    }
+  }
   const aircraft = $derived.by(() => {
     const merged: Record<string, Aircraft> = {};
     for (const [receiver, list] of Object.entries(byReceiver)) {
@@ -91,7 +136,12 @@
   async function loadTags() {
     try {
       const r = await api.get<Partial<AircraftTagList>>('/decoders/adsb/tags');
-      tagList = { aircraft: r.aircraft ?? [], tags: r.tags ?? [], colors: r.colors ?? {} };
+      tagList = {
+        aircraft: r.aircraft ?? [],
+        rules: r.rules ?? [],
+        tags: r.tags ?? [],
+        colors: r.colors ?? {},
+      };
     } catch {
       /* the list stays as it is */
     }
@@ -540,14 +590,16 @@
   {:else}<EmptyState text={t('Keine Sensoren empfangen.')} />{/if}
 </section>
 
-{#if kind === 'adsb' && tagList.aircraft.length}
+{#if kind === 'adsb' && (tagList.aircraft.length || tagList.rules.length)}
   <section class="card mt-6 overflow-x-auto">
     <h2 class="mb-3 flex items-center gap-2 font-semibold"><Tag size={16} />{t('Getaggte Flugzeuge')}</h2>
     <div class="mb-4 flex flex-wrap gap-3 text-sm">
       {#each tagList.tags as x (x.tag)}
         <label class="flex items-center gap-1.5">
           <span class="inline-block h-3 w-3 rounded-full" style="background: {tagColor(x.tag)}"></span>
-          <span>{x.tag} ({x.aircraft})</span>
+          <span
+            >{x.tag} ({x.aircraft}{#if x.rules}, {t('{n} Regeln', { n: x.rules })}{/if})</span
+          >
           <select
             class="input !w-auto !py-0.5 text-xs"
             aria-label={t('Farbe von {tag}', { tag: x.tag })}
@@ -594,6 +646,78 @@
         {/each}
       </tbody>
     </table>
+  </section>
+{/if}
+
+{#if kind === 'adsb'}
+  <section class="card mt-6 overflow-x-auto">
+    <h2 class="mb-1 flex items-center gap-2 font-semibold"><Tag size={16} />{t('Regeln (ICAO-Bereich)')}</h2>
+    <p class="hint mb-3">
+      {t(
+        'Ein Bereich von ICAO-Adressen bekommt Tags, auch für Flugzeuge, die noch nie empfangen wurden, z. B. 4B7F für den Block der Schweizer Luftwaffe. Eigene Tags eines Flugzeugs gehen vor; gilt auch rückwirkend.',
+      )}
+    </p>
+    <form class="mb-4 grid gap-2 sm:grid-cols-[10rem_1fr_1fr_auto]" onsubmit={saveRule}>
+      <input
+        class="input font-mono uppercase"
+        bind:value={ruleRange}
+        maxlength="20"
+        placeholder="4B7F / 4B7F00-4B7FFF"
+        aria-label={t('ICAO-Bereich')}
+        required
+      />
+      <input
+        class="input"
+        bind:value={ruleTags}
+        list="rule-tag-suggestions"
+        maxlength="160"
+        placeholder={t('Tags, mit Komma getrennt')}
+        aria-label={t('Tags der Regel')}
+        required
+      />
+      <datalist id="rule-tag-suggestions">
+        {#each tagList.tags as x (x.tag)}<option value={x.tag}></option>{/each}
+      </datalist>
+      <input
+        class="input"
+        bind:value={ruleNote}
+        maxlength="200"
+        placeholder={t('Notiz')}
+        aria-label={t('Notiz')}
+      />
+      <button type="submit" class="btn-primary">{t('Regel speichern')}</button>
+    </form>
+    {#if tagList.rules.length}
+      <table class="table">
+        <thead
+          ><tr
+            ><th>{t('ICAO-Bereich')}</th><th>{t('Tags')}</th><th>{t('Notiz')}</th><th>{t('Geändert')}</th><th
+            ></th></tr
+          ></thead
+        >
+        <tbody>
+          {#each tagList.rules as rule (rule.id)}
+            <tr
+              ><td class="font-mono">{rule.from}–{rule.to}</td><td
+                >{#each rule.tags as tag (tag)}<span
+                    class="mr-1 rounded px-1.5 py-0.5 text-xs font-medium text-white"
+                    style="background: {tagColor(tag)}">{tag}</span
+                  >{/each}</td
+              ><td class="text-xs">{rule.note ?? ''}</td><td class="text-xs whitespace-nowrap"
+                >{rule.updated_at ? time(rule.updated_at) : ''}</td
+              ><td
+                ><button
+                  type="button"
+                  class="text-slate-400 hover:text-red-500"
+                  aria-label={t('Regel {range} entfernen', { range: rule.id })}
+                  onclick={() => removeRule(rule.id)}><Trash2 size={14} /></button
+                ></td
+              ></tr
+            >
+          {/each}
+        </tbody>
+      </table>
+    {/if}
   </section>
 {/if}
 

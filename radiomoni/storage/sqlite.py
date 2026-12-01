@@ -378,6 +378,13 @@ class SQLiteStorage(StorageBackend):
             conn.execute(sql, (json.dumps(fields or {}), *icaos))
         return 0
 
+    def aircraft_in_range(self, first: str, last: str) -> list[str]:
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT DISTINCT upper(json_extract(data, '$.icao')) AS icao FROM docs WHERE kind = 'adsb' "
+                "AND upper(json_extract(data, '$.icao')) BETWEEN ? AND ? ORDER BY icao", (first, last)).fetchall()
+        return [row[0] for row in rows]
+
     def search_events(self, kind: str, hours: int = 24, limit: int = 100,
                       term: Optional[dict[str, Any]] = None) -> dict[str, Any]:
         clauses: list[str] = []

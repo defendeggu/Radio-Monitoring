@@ -319,6 +319,18 @@ class AircraftTagModel(StrictModel):
         return normalize_tags(v)
 
 
+class TagRuleModel(StrictModel):
+    range: str = Field(..., min_length=1, max_length=20, description='prefix such as 4B7F or range 4B7F00-4B7FFF')
+    tags: list[str] = Field(..., min_length=1, max_length=5, description='e.g. ["Swiss Air Force"]')
+    note: str = Field('', max_length=200)
+
+    @field_validator('tags')
+    @classmethod
+    def _tags(cls, v: list[str]) -> list[str]:
+        from radiomoni.aircraft_tags import normalize_tags
+        return normalize_tags(v)
+
+
 class TagColorModel(StrictModel):
     color: Literal['rot', 'orange', 'gelb', 'gruen', 'tuerkis', 'violett', 'pink', 'braun', 'oliv']
 

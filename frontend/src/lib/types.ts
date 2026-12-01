@@ -222,10 +222,21 @@ export interface AircraftTag {
   updated_at?: string;
 }
 
+/** Tags for all aircraft of an ICAO range (e.g. 4B7F00-4B7FFF); tags of single aircraft take precedence */
+export interface AircraftTagRule {
+  id: string;
+  from: string;
+  to: string;
+  tags: string[];
+  note?: string;
+  updated_at?: string;
+}
+
 export interface AircraftTagList {
   aircraft: AircraftTag[];
-  /** tags in use: colour name and number of aircraft */
-  tags: { tag: string; aircraft: number; color: string }[];
+  rules: AircraftTagRule[];
+  /** tags in use: colour name, number of aircraft and of rules */
+  tags: { tag: string; aircraft: number; rules?: number; color: string }[];
   /** colour name -> hex */
   colors: Record<string, string>;
 }
