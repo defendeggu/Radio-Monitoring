@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.10.1] – 2026-12-01
+
 ### Neu
 - **Tag-Farbe oliv** (`#6B8E23`) als neunte Farbe für Flugzeug-Tags, z. B. für die Swiss Air Force. Update: API neu bauen, `./scripts/import-kibana-dashboards.sh`.
 
