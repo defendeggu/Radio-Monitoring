@@ -15,6 +15,7 @@ Zurich Tower, Swiss 123, wind 250 degrees 8 knots, runway 28, cleared to land.
 Edelweiss 45 Charlie, line up and wait runway 16. Helvetic 2, contact Zurich Approach 118.1.
 easyJet 9 Alpha Bravo, squawk 4721, QNH 1013. Rega 3, Bern Tower, information Delta.
 Geneva Ground, taxi to holding point runway 22 via Alpha. Climb flight level 120, heading 090.
+Emmen Tower, Hotel Bravo Kilo, low approach approved runway 04, report final.
 
 [hotwords]
 Zurich Tower, Zurich Approach, Zurich Ground, Zurich Delivery, Zurich Arrival, Zurich Departure
