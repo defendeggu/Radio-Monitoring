@@ -111,6 +111,7 @@ COPY requirements.txt requirements-dev.txt /tmp/
 RUN pip install -r /tmp/requirements-dev.txt
 COPY tests/ tests/
 COPY scripts/*.py scripts/
+COPY monitoring/kibana/ monitoring/kibana/
 COPY pyproject.toml requirements.txt requirements-dev.txt ./
 RUN chown -R radiouser:radiouser /app
 USER radiouser

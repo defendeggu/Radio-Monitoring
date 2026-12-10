@@ -26,3 +26,4 @@ frontend
 docs
 *.md
 monitoring
+!monitoring/kibana

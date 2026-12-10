@@ -77,7 +77,7 @@ RadioMoni liest alle gängigen APRS-Formate: Positionen mit und ohne Zeitstempel
 
 Die Symbolbilder stammen aus dem [aprs.fi-Satz](https://github.com/hessu/aprs-symbols) von OH7LZB. Der Satz hat gemischte Lizenzen (teils unbekannte Urheber, teils Markenlogos); das Web-Image lädt ihn deshalb beim Build in fester Version und das Repo enthält ihn nicht.
 
-Bei POCSAG sind viele Meldungen reine Töne ohne Text (*Nur Ton*). Der Knopf *„Nur Ton“ ausblenden* filtert sie aus; die Einstellung merkt sich der Browser.
+Bei POCSAG sind viele Meldungen reine Töne ohne Text (*Nur Ton*). Der Knopf *„Nur Ton“ ausblenden* filtert sie aus; die Einstellung merkt sich der Browser. In Kibana (*RadioMoni · POCSAG*) blendet das Steuerelement *Inhalt* oben sie aus: *Text* wählen (oder *Nur Ton* mit *Exclude*). Das Laufzeitfeld `inhalt` (*Text* / *Nur Ton*) erfasst auch ältere Meldungen, die als `unknown` ohne Text gespeichert sind; *Meldungsart* filtert nach `message_type`.
 
 Über die Suche filterst du nach Rufzeichen (APRS) bzw. RIC-Adresse (POCSAG). Exportieren kannst du als CSV, bei APRS zusätzlich als GeoJSON und KML für Google Earth.
 
@@ -114,7 +114,7 @@ Einzelne Flugzeuge lassen sich mit Tags markieren, z. B. `REGA`, `Swiss Air Forc
   - Eigene Tags eines Flugzeugs gehen vor. Liegen mehrere Regeln über einem Flugzeug, zählen alle, die Tags des engsten Bereichs zuerst.
   - API: `PUT /decoders/adsb/tag-rules` mit `{"range": "4B7F", "tags": ["Swiss Air Force"]}`, `DELETE /decoders/adsb/tag-rules/4B7F00-4B7FFF`.
 - **Farbe:** Jedes Tag bekommt beim ersten Gebrauch eine feste Farbe (rot, orange, gelb, grün, türkis, violett, pink, braun, oliv), änderbar in der Liste *Getaggte Flugzeuge* unten auf der Seite. Ein Flugzeug hat die Farbe seines **ersten** Tags: auf der Karte von RadioMoni und in Kibana, dort für Punkte und Tracks.
-- **Filtern:** in RadioMoni mit den Chips *Alle / nur getaggte / <Tag>*, über die API mit `?tag=REGA` (`/decoders/adsb/latest`, `/decoders/adsb/search`). In Kibana mit einem Klick im Diagramm *Tags* oder mit einer Suche wie `tags : "REGA"`; die Tabelle *Getaggte Flugzeuge* listet alle getaggten Flugzeuge des Zeitraums.
+- **Filtern:** in RadioMoni mit den Chips *Alle / nur getaggte / <Tag>*, über die API mit `?tag=REGA` (`/decoders/adsb/latest`, `/decoders/adsb/search`). In Kibana mit dem Steuerelement *Tag* oben im ADS-B-Dashboard (Liste aller Tags im Zeitraum mit Anzahl Meldungen, mehrere wählbar, mit *Exclude* ausschliessen; neue Tags erscheinen von selbst), mit einem Klick im Diagramm *Tags* oder mit einer Suche wie `tags : "REGA"`; die Tabelle *Getaggte Flugzeuge* listet alle getaggten Flugzeuge des Zeitraums.
 - **Anhalten:** Mit *Anhalten* bleiben Liste und Karte stehen, damit du in Ruhe schauen und taggen kannst. Die Aufzeichnung läuft im Hintergrund weiter (Kibana, Alarme); die Seite zeigt, wie viele Aktualisierungen sie zurückhält. *Fortsetzen* zeigt wieder den aktuellen Stand.
 - **Gespeichert** werden die Tags in Redis. Jede neue ADS-B-Meldung bekommt die Felder `tags`, `tag` (erstes Tag) und `tag_color`. Beim Speichern oder Entfernen schreibt RadioMoni die Felder auch in die schon gespeicherten Meldungen und Tracks dieses Flugzeugs; ein Tag gilt also rückwirkend.
 - Nach dem Update auf diese Version einmal `./scripts/setup-elk-users.sh` (Felder in den bestehenden Indizes) und `./scripts/import-kibana-dashboards.sh` ausführen.
@@ -247,7 +247,7 @@ RadioMoni reads all common APRS formats: positions with and without timestamp (u
 
 The symbol images come from the [aprs.fi set](https://github.com/hessu/aprs-symbols) by OH7LZB. The set has mixed licences (partly unknown authors, partly brand logos), so the web image downloads a pinned version during the build and the repository does not contain it.
 
-For POCSAG many messages are tones without text (*Tone only*). The button *Hide "tone only"* filters them out; the browser remembers the setting.
+For POCSAG many messages are tones without text (*Tone only*). The button *Hide "tone only"* filters them out; the browser remembers the setting. In Kibana (*RadioMoni · POCSAG*) the control *Inhalt* at the top hides them: choose *Text* (or *Nur Ton* with *Exclude*). The runtime field `inhalt` (*Text* / *Nur Ton*) also covers older messages stored as `unknown` without text; *Meldungsart* filters by `message_type`.
 
 Use the search to filter by callsign (APRS) or RIC address (POCSAG). You can export as CSV, for APRS also as GeoJSON and as KML for Google Earth.
 
@@ -277,7 +277,7 @@ Single aircraft can be tagged, e.g. `REGA`, `Swiss Air Force` or `German Air For
 - **Tag:** in the ADS-B tab with the pencil in the *Tags* column or with *Tag aircraft* (ICAO address by hand, also for aircraft not in the air right now). Up to 5 tags per aircraft, plus registration and note. In Kibana the **ICAO address is a link** that opens this dialog in RadioMoni (Kibana itself cannot write data).
 - **Rules (ICAO range):** in *Rules (ICAO range)* a whole address range gets tags, e.g. `4B7F` (= `4B7F00-4B7FFF`, the block of the Swiss Air Force) with `Swiss Air Force`. The rule applies to every aircraft of the range, also one never received before, and retroactively. Tags of a single aircraft take precedence; several rules add up, the narrowest range first. API: `PUT /decoders/adsb/tag-rules`, `DELETE /decoders/adsb/tag-rules/<from>-<to>`.
 - **Colour:** every tag gets a fixed colour on first use, changeable in the *Tagged aircraft* list at the bottom of the page. An aircraft has the colour of its **first** tag, on the RadioMoni map and in Kibana (points and tracks).
-- **Filter:** in RadioMoni with the chips *All / tagged only / <tag>*, in the API with `?tag=REGA`. In Kibana with a click in the *Tags* chart or a query such as `tags : "REGA"`.
+- **Filter:** in RadioMoni with the chips *All / tagged only / <tag>*, in the API with `?tag=REGA`. In Kibana with the *Tag* control at the top of the ADS-B dashboard (all tags of the time range with their message counts, several selectable, *Exclude* to leave them out; new tags appear by themselves), with a click in the *Tags* chart or a query such as `tags : "REGA"`.
 - **Pause:** *Pause* freezes the list and the map so you can look and tag at leisure. Recording goes on in the background (Kibana, alerts); the page shows how many updates it holds back. *Resume* shows the current state again.
 - Tags are kept in Redis. New ADS-B documents get `tags`, `tag` (first tag) and `tag_color`; saving or removing tags also rewrites the stored documents and tracks of that aircraft.
 - After updating, run `./scripts/setup-elk-users.sh` and `./scripts/import-kibana-dashboards.sh` once.

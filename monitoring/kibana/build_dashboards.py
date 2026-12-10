@@ -295,8 +295,26 @@ def geo_map(oid: str, title: str, index: str, label: str, tooltip: list[str], co
     }
 
 
-def dashboard(oid: str, module: str, description: str, rows: list[list[tuple[Obj, int, int]]]) -> list[Obj]:
-    """rows: [(object, width of 48, height)] per row. Returns dashboard plus its panels."""
+def _controls(oid: str, controls: list[tuple[str, str, str]]) -> Obj:
+    """Filter controls above the panels: one options list per (data view, field, title). The values come from
+    the data, so new values (e.g. a new aircraft tag) appear without rebuilding the dashboard."""
+    panels = {}
+    for n, (index, field, title) in enumerate(controls):
+        cid = f'{oid}-ctl-{n}'
+        panels[cid] = {'order': n, 'width': 'medium', 'grow': True, 'type': 'optionsListControl',
+                       'explicitInput': {'id': cid, 'dataViewId': index, 'fieldName': field, 'title': title,
+                                         'selectedOptions': [], 'searchTechnique': 'prefix',
+                                         'sort': {'by': '_count', 'direction': 'desc'}}}
+    return {'controlStyle': 'oneLine', 'chainingSystem': 'HIERARCHICAL', 'showApplySelections': False,
+            'panelsJSON': json.dumps(panels),
+            'ignoreParentSettingsJSON': json.dumps({'ignoreFilters': False, 'ignoreQuery': False,
+                                                    'ignoreTimerange': False, 'ignoreValidations': False})}
+
+
+def dashboard(oid: str, module: str, description: str, rows: list[list[tuple[Obj, int, int]]],
+              controls: Optional[list[tuple[str, str, str]]] = None) -> list[Obj]:
+    """rows: [(object, width of 48, height)] per row; controls: [(data view, field, title)] as filter controls
+    above the panels. Returns dashboard plus its panels."""
     panels, refs, objects = [], [], []
     y = 0
     n = 0
@@ -312,7 +330,7 @@ def dashboard(oid: str, module: str, description: str, rows: list[list[tuple[Obj
             objects.append(obj)
             x += w
         y += max(h for _, _, h in row)
-    dash = {
+    dash: Obj = {
         'id': oid, 'type': 'dashboard', 'coreMigrationVersion': CORE_VERSION, 'typeMigrationVersion': '8.9.0',
         'references': refs,
         'attributes': {'title': PREFIX + module, 'description': description, 'version': 1,
@@ -322,6 +340,8 @@ def dashboard(oid: str, module: str, description: str, rows: list[list[tuple[Obj
                            {'pause': False, 'value': 60000},
                        'kibanaSavedObjectMeta': _search_source(index=False)},
     }
+    if controls:
+        dash['attributes']['controlGroupInput'] = _controls(oid, controls)
     return [*objects, dash]
 
 
@@ -423,26 +443,34 @@ def aprs() -> list[Obj]:
 
 
 def pocsag() -> list[Obj]:
-    types = [('Alpha', 'message_type : "alpha"'), ('Numerisch', 'message_type : "numeric"'),
-             ('Ton', 'message_type : "tone"'), ('Unbekannt', 'message_type : "unknown"')]
-    return dashboard('rm-dash-pocsag', 'POCSAG', 'Pager-Meldungen (Seite „POCSAG“)', [
-        [(metric('rm-pocsag-count', 'Meldungen', POCSAG, count('Meldungen')), 16, 7),
-         (metric('rm-pocsag-addr', 'Adressen', POCSAG, unique('address', 'Adressen')), 16, 7),
-         (metric('rm-pocsag-text', 'Mit Text', POCSAG, count('Mit Text'), 'message_type : "alpha"'), 16, 7)],
+    # inhalt (runtime field of the data view): "Nur Ton" without message text, older documents of this kind
+    # carry message_type "unknown", newer ones "tone"
+    text = 'inhalt : "Text"'
+    types = [('Nur Ton', 'inhalt : "Nur Ton"'), ('Alpha', _and(text, 'message_type : "alpha"')),
+             ('Numerisch', _and(text, 'message_type : "numeric"')),
+             ('Andere', _and(text, 'not message_type : ("alpha" or "numeric")'))]
+    return dashboard('rm-dash-pocsag', 'POCSAG',
+                     'Pager-Meldungen (Seite „POCSAG“). Meldungen ohne Text („Nur Ton“) blendet das Steuerelement '
+                     '„Inhalt“ oben aus: Text wählen.', [
+        [(metric('rm-pocsag-count', 'Meldungen', POCSAG, count('Meldungen')), 12, 7),
+         (metric('rm-pocsag-addr', 'Adressen', POCSAG, unique('address', 'Adressen')), 12, 7),
+         (metric('rm-pocsag-text', 'Mit Text', POCSAG, count('Mit Text'), text), 12, 7),
+         (metric('rm-pocsag-tone', 'Nur Ton', POCSAG, count('Nur Ton'), 'inhalt : "Nur Ton"'), 12, 7)],
         [(timeline('rm-pocsag-tl', 'Meldungen über die Zeit', POCSAG), 24, 12),
          (pie_filters('rm-pocsag-types', 'Meldungsarten', POCSAG, types), 12, 12),
          (pie('rm-pocsag-baud', 'Baudrate', POCSAG, 'baud_rate', 'Baud'), 12, 12)],
         [(bars('rm-pocsag-top', 'Häufigste Adressen', POCSAG, 'address', 'Adresse', 15), 16, 16),
          (search('rm-pocsag-list', 'POCSAG – Meldungen', POCSAG,
-                 ['address', 'function_code', 'message_type', 'message_text', 'baud_rate']), 32, 16)],
-    ])
+                 ['address', 'inhalt', 'function_code', 'message_type', 'message_text', 'baud_rate']), 32, 16)],
+    ], controls=[(POCSAG, 'inhalt', 'Inhalt'), (POCSAG, 'message_type', 'Meldungsart')])
 
 
 def adsb() -> list[Obj]:
     return dashboard('rm-dash-adsb', 'ADS-B',
                      'Flugzeuge auf 1090 MHz (Seite „ADS-B · AIS · ISM“, Reiter ADS-B). Getaggte Flugzeuge haben auf '
-                     'der Karte die Farbe ihres Tags; ein Klick auf die ICAO-Adresse öffnet das Taggen in RadioMoni, '
-                     'gefiltert wird mit dem Diagramm „Tags“ oder tags : "REGA".', [
+                     'der Karte die Farbe ihres Tags; ein Klick auf die ICAO-Adresse öffnet das Taggen in RadioMoni. '
+                     'Nach Tags filtert das Steuerelement „Tag“ oben (mehrere wählbar, auch ausschliessen), '
+                     'das Diagramm „Tags“ per Klick oder die Suche tags : "REGA".', [
         [(metric('rm-adsb-aircraft', 'Flugzeuge', ADSB, unique('icao', 'Flugzeuge')), 10, 7),
          (metric('rm-adsb-flights', 'Flugnummern', ADSB, unique('flight', 'Flugnummern')), 10, 7),
          (metric('rm-adsb-pos', 'Meldungen mit Position', ADSB, count('Mit Position'), 'position : *'), 10, 7),
@@ -472,7 +500,7 @@ def adsb() -> list[Obj]:
                  ['empfaenger', 'position_source', 'icao', 'tags', 'flight', 'registration', 'aircraft_type',
                   'origin', 'destination', 'altitude_ft', 'ground_speed_kt', 'squawk', 'distance_km', 'rssi']),
           48, 16)],
-    ])
+    ], controls=[(ADSB, 'tags', 'Tag'), (ADSB, 'empfaenger', 'Empfänger')])
 
 
 def ais() -> list[Obj]:
