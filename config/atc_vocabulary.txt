@@ -1,0 +1,40 @@
+# ATC vocabulary for the speech recognition profile "atc" (ASR_ATC_ENABLED=true)
+#
+#  prompt section          Text given to Whisper as initial_prompt. Lines are joined.
+#                          It steers spelling and style: write it like a transcript.
+#  hotwords section        Words and phrases Whisper should prefer (comma or line separated).
+#  hallucinations section  Phrases Whisper invents on noise. A segment that contains
+#                          one of them (case and punctuation ignored) is rejected.
+#
+# Whisper keeps at most 223 tokens of the prompt and of the hotwords: keep both
+# short (about 100 words each). Changes apply without a restart.
+# Mount your own copy over /app/config/atc_vocabulary.txt (see docker-compose.yml).
+
+[prompt]
+Zurich Tower, Swiss 123, wind 250 degrees 8 knots, runway 28, cleared to land.
+Edelweiss 45 Charlie, line up and wait runway 16. Helvetic 2, contact Zurich Approach 118.1.
+easyJet 9 Alpha Bravo, squawk 4721, QNH 1013. Rega 3, Bern Tower, information Delta.
+Geneva Ground, taxi to holding point runway 22 via Alpha. Climb flight level 120, heading 090.
+
+[hotwords]
+Zurich Tower, Zurich Approach, Zurich Ground, Zurich Delivery, Zurich Arrival, Zurich Departure
+Bern Tower, Bern Ground, Geneva Tower, Geneva Approach, Geneva Ground, Geneva Delivery, Emmen
+Swiss, Edelweiss, easyJet, Helvetic, Rega, Swiss Radar, Zurich Information
+QNH, squawk, cleared, line up, holding point, runway, information, flight level, heading, decimal
+contact, descend, climb, maintain, taxi, vacate, go around, wilco, roger, affirm, niner
+LSZH, LSZB, LSGG, LSME
+Alpha, Bravo, Charlie, Delta, Echo, Foxtrot, Golf, Hotel, India, Juliett, Kilo, Lima, Mike
+November, Oscar, Papa, Quebec, Romeo, Sierra, Tango, Uniform, Victor, Whiskey, X-ray, Yankee, Zulu
+
+[hallucinations]
+# Short phrases that also occur on the air ("thank you", "bye") are deliberately not listed.
+thanks for watching
+thank you for watching
+please subscribe
+subscribe to my channel
+see you next time
+see you in the next video
+subtitles by the amara.org community
+subtitles by
+transcribed by
+translated by

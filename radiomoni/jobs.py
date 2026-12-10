@@ -17,6 +17,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 
 from radiomoni import alerts
+from radiomoni.asr import pipeline
+from radiomoni.asr.pipeline import asr_fields
 from radiomoni import config
 from radiomoni import events
 from radiomoni.redis_client import get_redis
@@ -27,8 +29,7 @@ from radiomoni.devices import Device, NoSdrError, resolve as resolve_device
 from radiomoni.sdr_hardware import SDRType, get_sdr_instance
 from radiomoni import sdr_lock
 from radiomoni.sdr_lock import SdrLease
-from radiomoni.services import (ensure_disk_space, get_aprs_decoder, get_pocsag_decoder,
-                      get_transcription_service, recording_dir)
+from radiomoni.services import ensure_disk_space, get_aprs_decoder, get_pocsag_decoder, recording_dir
 from radiomoni.storage.base import get_storage
 
 logger = logging.getLogger(__name__)
@@ -167,9 +168,10 @@ def _capture_worker(capture_id: str, req: CaptureRequest, device: Device, lease:
             return
 
         # voice
-        transcription = dict(get_transcription_service().transcribe(
-            audio_file=audio_file, language=req.language, task=req.task, beam_size=req.beam_size,
-            vad_filter=req.vad_filter, initial_prompt=req.initial_prompt))
+        transcription = dict(pipeline.transcribe(
+            audio_file, profile_choice=req.asr_profile, frequency=req.frequency, modulation=req.modulation,
+            language=req.language, task=req.task, beam_size=req.beam_size, vad_filter=req.vad_filter,
+            initial_prompt=req.initial_prompt))
         with open(json_file, 'w') as f:
             json.dump(transcription, f, indent=2)
         doc = build_capture_doc(
@@ -178,7 +180,8 @@ def _capture_worker(capture_id: str, req: CaptureRequest, device: Device, lease:
             transcription=transcription.get('text'),
             detected_language=transcription.get('language'),
             confidence_score=transcription.get('language_probability'),
-            segments=transcription.get('segments'))
+            segments=transcription.get('segments'),
+            **asr_fields(transcription))
         doc['metadata']['audio_duration'] = transcription.get('duration')
         _store_capture(doc)
         alerts.evaluate('voice', {'transcription': transcription.get('text'), 'frequency': req.frequency})

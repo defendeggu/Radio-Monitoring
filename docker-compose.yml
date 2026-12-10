@@ -225,6 +225,9 @@ services:
       - ./captures:/app/captures
       - whisper-models:/app/models
       - api-data:/app/data
+      # editable vocabulary of the ATC profile, read again when it changes (the folder,
+      # not the file: editors replace the file on save, which a file mount would not see)
+      - ./config:/app/config:ro
       - onair-data:/onair-data:ro
     networks: [web, backend, onair, aprsstats]
     # Contest skimmer: DX cluster for the N1MM+ bandmap (TCP) and N1MM+ broadcasts (UDP).
@@ -264,6 +267,31 @@ services:
       - WHISPER_DEVICE=${WHISPER_DEVICE:-cpu}
       - WHISPER_COMPUTE_TYPE=${WHISPER_COMPUTE_TYPE:-int8}
       - WHISPER_INITIAL_PROMPT=${WHISPER_INITIAL_PROMPT:-}
+      # ATC speech recognition profile (docs/configuration.md); empty = default, off = as before
+      - ASR_ATC_ENABLED=${ASR_ATC_ENABLED:-false}
+      - ASR_ATC_MODEL=${ASR_ATC_MODEL:-}
+      - ASR_ATC_DEVICE=${ASR_ATC_DEVICE:-}
+      - ASR_ATC_COMPUTE_TYPE=${ASR_ATC_COMPUTE_TYPE:-}
+      - ASR_ATC_LANGUAGE=${ASR_ATC_LANGUAGE:-}
+      - ASR_ATC_BEAM_SIZE=${ASR_ATC_BEAM_SIZE:-}
+      - ASR_ATC_VAD=${ASR_ATC_VAD:-}
+      - ASR_ATC_VAD_THRESHOLD=${ASR_ATC_VAD_THRESHOLD:-}
+      - ASR_ATC_VAD_MIN_SILENCE_MS=${ASR_ATC_VAD_MIN_SILENCE_MS:-}
+      - ASR_ATC_VAD_SPEECH_PAD_MS=${ASR_ATC_VAD_SPEECH_PAD_MS:-}
+      - ASR_ATC_PROMPT=${ASR_ATC_PROMPT:-}
+      - ASR_ATC_HOTWORDS=${ASR_ATC_HOTWORDS:-}
+      - ASR_ATC_NO_SPEECH_MAX=${ASR_ATC_NO_SPEECH_MAX:-}
+      - ASR_ATC_LOGPROB_MIN=${ASR_ATC_LOGPROB_MIN:-}
+      - ASR_ATC_LOGPROB_FLOOR=${ASR_ATC_LOGPROB_FLOOR:-}
+      - ASR_ATC_COMPRESSION_MAX=${ASR_ATC_COMPRESSION_MAX:-}
+      - ASR_PREPROCESS=${ASR_PREPROCESS:-}
+      - ASR_PREPROCESS_BANDPASS=${ASR_PREPROCESS_BANDPASS:-}
+      - ASR_PREPROCESS_NORMALIZE=${ASR_PREPROCESS_NORMALIZE:-}
+      - ASR_PREPROCESS_TRIM=${ASR_PREPROCESS_TRIM:-}
+      - ASR_PREPROCESS_TRIM_DB=${ASR_PREPROCESS_TRIM_DB:-}
+      - ASR_PREPROCESS_MIN_SECONDS=${ASR_PREPROCESS_MIN_SECONDS:-}
+      - ASR_DATASET_DIR=${ASR_DATASET_DIR:-}
+      - ASR_DATASET_MAX_MB=${ASR_DATASET_MAX_MB:-2000}
       - RECORDING_RETENTION_DAYS=${RECORDING_RETENTION_DAYS:-30}
       - MIN_FREE_DISK_MB=${MIN_FREE_DISK_MB:-500}
       - RECORDING_LINK_SECRET=${RECORDING_LINK_SECRET:-}
