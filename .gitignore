@@ -22,6 +22,8 @@ recordings/
 captures/
 data/
 models/
+benchmark/data/
+benchmark/results/
 backups/
 logs/
 *.wav
