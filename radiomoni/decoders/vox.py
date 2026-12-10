@@ -26,6 +26,7 @@ from numpy.typing import NDArray
 from scipy.io import wavfile
 
 from radiomoni import alerts
+from radiomoni import config
 from radiomoni import events
 from radiomoni.asr.pipeline import asr_fields
 from radiomoni.sdr_hardware import SDRType, get_sdr_instance
@@ -205,9 +206,14 @@ class VoxRecorder(BaseStreamingDecoder):
 
     def _demodulate(self, iq: NDArray[np.complex64]) -> NDArray[np.int16]:
         if self.modulation == 'AM':
-            audio = np.abs(iq).astype(np.float64)
-            audio -= audio.mean()
-            gain = 1.0 / (np.max(np.abs(audio)) + 1e-9)
+            envelope = np.abs(iq).astype(np.float64)
+            carrier = float(envelope.mean())
+            audio = envelope - carrier
+            if config.VOX_AM_GAIN == 'carrier':
+                # modulation depth: 100 % AM → ±1, constant over the transmission
+                gain = 0.9 / (carrier + 1e-9)
+            else:
+                gain = 1.0 / (np.max(np.abs(audio)) + 1e-9)
         else:
             audio = np.angle(iq[1:] * np.conj(iq[:-1])).astype(np.float64)
             gain = float(self.sample_rate) / (2.0 * np.pi * 5000.0)   # 5 kHz NFM deviation → ±1

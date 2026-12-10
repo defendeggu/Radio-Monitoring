@@ -308,6 +308,25 @@ class TestModels:
                                  'requested_device': config.ASR_ATC_DEVICE, 'fallback_reason': None}
 
 
+# ---------------------------------------------------------------------------- VOX AM level
+class TestVoxAmGain:
+    def _am(self, carrier: float, depth: float, rate: int) -> np.ndarray:
+        t = np.arange(int(rate * 0.05)) / rate
+        return (carrier * (1 + depth * np.sin(2 * np.pi * 1000 * t))).astype(np.complex64)
+
+    def test_carrier_gain_keeps_modulation_depth(self, mock_sdr_hardware: Any, tmp_path: Path,
+                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+        from radiomoni.decoders.vox import VoxRecorder
+        rec = VoxRecorder(frequency=118_100_000, duration=60, gain=20, sample_rate=2_000_000, modulation='AM',
+                          transcribe=False, output_dir=str(tmp_path))
+        monkeypatch.setattr(config, 'VOX_AM_GAIN', 'carrier')
+        weak, strong = (rec._demodulate(self._am(c, 0.3, rec.sample_rate)) for c in (0.01, 0.5))
+        for pcm in (weak, strong):
+            assert np.max(np.abs(pcm[50:-50])) / 32767 == pytest.approx(0.27, abs=0.03)   # 0.9 × 30 %
+        monkeypatch.setattr(config, 'VOX_AM_GAIN', 'peak')
+        assert np.max(np.abs(rec._demodulate(self._am(0.01, 0.3, rec.sample_rate)))) > 30000
+
+
 def test_schemas_accept_profile() -> None:
     from pydantic import ValidationError
 
