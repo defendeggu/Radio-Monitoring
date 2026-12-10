@@ -16,11 +16,12 @@ import re
 from flask import Blueprint, Response, jsonify
 
 from radiomoni import actions
+from radiomoni.asr import pipeline
 from radiomoni.api_docs import api, parse_body, parse_query
 from radiomoni.errors import ApiError, call_action
 from radiomoni.jobs import get_capture_session
 from radiomoni.schemas import CaptureRequest, RawCaptureRequest, SearchQuery, TranscribeRequest
-from radiomoni.services import get_transcription_service, validate_file_path
+from radiomoni.services import validate_file_path
 from radiomoni.storage.base import get_storage
 
 logger = logging.getLogger(__name__)
@@ -68,9 +69,9 @@ def transcribe() -> Response:
         raise ApiError(str(e), 403)
     if not os.path.isfile(audio_file):
         raise ApiError('Audio file not found', 404)
-    result = get_transcription_service().transcribe(audio_file, req.language, task=req.task,
-                                                    beam_size=req.beam_size, vad_filter=req.vad_filter,
-                                                    initial_prompt=req.initial_prompt)
+    result = pipeline.transcribe(audio_file, profile_choice=req.asr_profile, language=req.language,
+                                 task=req.task, beam_size=req.beam_size, vad_filter=req.vad_filter,
+                                 initial_prompt=req.initial_prompt)
     return jsonify({'status': 'success', 'result': result})
 
 

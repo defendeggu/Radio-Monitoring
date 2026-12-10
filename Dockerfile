@@ -87,6 +87,7 @@ WORKDIR /app
 # Application code (no .env, no secrets — configuration comes from the environment)
 COPY radiomoni/ radiomoni/
 COPY config/gunicorn_config.py config/direwolf.conf ./
+COPY config/atc_vocabulary.txt config/
 COPY scripts/elasticsearch/ scripts/elasticsearch/
 COPY scripts/repeaters_ch.csv scripts/
 

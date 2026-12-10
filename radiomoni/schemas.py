@@ -63,6 +63,9 @@ class SdrParams(StrictModel):
         return str(self.device_address) if self.device_address is not None else None
 
 
+AsrProfileChoice = Literal['auto', 'default', 'atc']
+
+
 class WhisperOptions(StrictModel):
     language: Optional[str] = Field(None, pattern=r'^[a-z]{2,3}$', description='ISO language code, empty = auto')
     task: Literal['transcribe', 'translate'] = 'transcribe'
@@ -70,6 +73,9 @@ class WhisperOptions(StrictModel):
     vad_filter: bool = True
     initial_prompt: Optional[str] = Field(
         None, max_length=500, description='Vocabulary hint, e.g. callsigns or place names')
+    asr_profile: AsrProfileChoice = Field(
+        'auto', description='atc = air traffic control profile; auto = ATC for AM 118-137 MHz '
+                            'when ASR_ATC_ENABLED is set; default = never')
 
     @field_validator('language', mode='before')
     @classmethod
@@ -170,6 +176,7 @@ class VoxRequest(SdrParams):
     max_segment_s: int = Field(60, ge=5, le=300)
     transcribe: bool = True
     language: Optional[str] = Field(None, pattern=r'^[a-z]{2,3}$')
+    asr_profile: AsrProfileChoice = 'auto'
 
     @field_validator('language', mode='before')
     @classmethod

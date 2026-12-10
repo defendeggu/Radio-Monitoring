@@ -37,7 +37,7 @@ def start_vox(req: VoxRequest) -> dict[str, Any]:
         frequency=req.frequency, duration=req.duration, gain=req.gain, sample_rate=req.sample_rate,
         modulation=req.modulation, squelch_db=req.squelch_db, hang_time_ms=req.hang_time_ms,
         min_segment_ms=req.min_segment_ms, max_segment_s=req.max_segment_s, transcribe=req.transcribe,
-        language=req.language, device_type=req.device_type, device_address=req.device_address_str,
+        language=req.language, asr_profile=req.asr_profile, device_type=req.device_type, device_address=req.device_address_str,
         output_dir=recording_dir(), device_id=req.device_id)
     session_id = start_stream_session(recorder, 'vox', req.frequency, recorder.sample_rate, req.gain)
     return {'session_id': session_id, 'mode': 'vox', 'frequency': req.frequency}

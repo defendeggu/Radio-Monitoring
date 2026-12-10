@@ -27,6 +27,7 @@ from scipy.io import wavfile
 
 from radiomoni import alerts
 from radiomoni import events
+from radiomoni.asr.pipeline import asr_fields
 from radiomoni.sdr_hardware import SDRType, get_sdr_instance
 from radiomoni.decoders.streaming import BaseStreamingDecoder, SessionManager
 
@@ -96,7 +97,7 @@ class VoxRecorder(BaseStreamingDecoder):
     def __init__(self, frequency: int, duration: int, gain: int, sample_rate: int,
                  modulation: str = 'FM', squelch_db: float = 10.0, hang_time_ms: int = 1500,
                  min_segment_ms: int = 800, max_segment_s: int = 60, transcribe: bool = True,
-                 language: Optional[str] = None, device_type: Optional[str] = None,
+                 language: Optional[str] = None, asr_profile: str = 'auto', device_type: Optional[str] = None,
                  device_address: Optional[str] = None, output_dir: str = './recordings',
                  device_id: Optional[str] = None):
         super().__init__(frequency, duration, gain, sample_rate)
@@ -114,6 +115,7 @@ class VoxRecorder(BaseStreamingDecoder):
         self.max_segment_s = max_segment_s
         self.transcribe = transcribe
         self.language = language
+        self.asr_profile = asr_profile
         self.output_dir = output_dir
         self.segment_count = 0
         self._segment: list[NDArray[np.int16]] = []
@@ -247,10 +249,13 @@ class VoxRecorder(BaseStreamingDecoder):
 
     def _transcribe_and_store(self, path: str, doc: dict[str, Any]) -> None:
         try:
-            from radiomoni.services import get_transcription_service
-            result = get_transcription_service().transcribe(path, language=self.language)
+            from radiomoni.asr import pipeline
+            result = pipeline.transcribe(path, profile_choice=self.asr_profile, frequency=self.frequency,
+                                         modulation=self.modulation, language=self.language,
+                                         created_at=doc['created_at'])
             doc.update({'transcription': result.get('text'), 'detected_language': result.get('language'),
                         'confidence_score': result.get('language_probability'), 'segments': result.get('segments')})
+            doc.update(asr_fields(result))
             alerts.evaluate('voice', {'transcription': result.get('text'), 'frequency': doc['frequency']})
             events.publish('vox', {'session_id': doc['metadata']['session_id'], 'state': 'transcribed',
                                    'audio_file': doc['audio_file'], 'text': result.get('text')})

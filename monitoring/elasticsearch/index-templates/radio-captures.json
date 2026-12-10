@@ -3,7 +3,7 @@
     "radio-captures-*"
   ],
   "priority": 200,
-  "version": 5,
+  "version": 6,
   "_meta": {
     "managed_by": "radiomoni",
     "description": "RadioMoni radio-captures daily indices"
@@ -136,6 +136,44 @@
         },
         "session_id": {
           "type": "keyword"
+        },
+        "asr_profile": {
+          "type": "keyword"
+        },
+        "asr_model": {
+          "type": "keyword"
+        },
+        "asr_rejected": {
+          "type": "keyword"
+        },
+        "avg_logprob": {
+          "type": "float"
+        },
+        "no_speech_prob": {
+          "type": "float"
+        },
+        "rejected_segments": {
+          "type": "nested",
+          "properties": {
+            "start": {
+              "type": "float"
+            },
+            "end": {
+              "type": "float"
+            },
+            "text": {
+              "type": "text"
+            },
+            "reason": {
+              "type": "keyword"
+            },
+            "avg_logprob": {
+              "type": "float"
+            },
+            "no_speech_prob": {
+              "type": "float"
+            }
+          }
         }
       },
       "dynamic_templates": [
