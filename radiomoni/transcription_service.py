@@ -69,13 +69,17 @@ class TranscriptionResult(TypedDict, total=False):
 
 
 class TranscriptionService:
-    def __init__(self, model: str = 'small', device: str = 'cpu', compute_type: str = 'int8') -> None:
+    cpu_threads: int = 0   # class default: tests build instances without __init__
+    def __init__(self, model: str = 'small', device: str = 'cpu', compute_type: str = 'int8',
+                 cpu_threads: int = 0) -> None:
         """
         Args:
             model: Whisper model name (see SUPPORTED_MODELS) or local path
             device: cpu, cuda or auto
             compute_type: int8, int8_float16, float16, float32
+            cpu_threads: threads on the CPU (0 = CTranslate2 default)
         """
+        self.cpu_threads: int = cpu_threads
         self.model_name: str = model
         self.device: str = device
         self.compute_type: str = compute_type
@@ -98,14 +102,17 @@ class TranscriptionService:
         if self.device != 'cpu':
             try:
                 self.model = WhisperModel(resolve_model(self.model_name), device=self.device,
-                                          compute_type=self.compute_type)
+                                          compute_type=self.compute_type, **self._thread_option())
                 self._self_test()
             except Exception as e:
                 self._fall_back_to_cpu(e)
         if self.model is None:
             self.model = WhisperModel(resolve_model(self.model_name), device=self.device,
-                                      compute_type=self.compute_type)
+                                      compute_type=self.compute_type, **self._thread_option())
         logger.info(f"Whisper model loaded on {self.device} ({self.compute_type})")
+
+    def _thread_option(self) -> dict[str, int]:
+        return {'cpu_threads': self.cpu_threads} if self.cpu_threads else {}
 
     def _self_test(self) -> None:
         """Run the encoder once: a GPU the CUDA kernels do not support fails here, not at load time."""

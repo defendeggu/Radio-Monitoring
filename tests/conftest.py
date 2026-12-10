@@ -111,7 +111,7 @@ def sample_audio_file(temp_recording_dir) -> str:
 @pytest.fixture(autouse=True)
 def mock_transcription_service(monkeypatch):
     """Never load a Whisper model in tests: use simulation mode."""
-    def mock_init(self, model='base', device='cpu', compute_type='int8'):
+    def mock_init(self, model='base', device='cpu', compute_type='int8', cpu_threads=0):
         self.model_name = model
         self.device = device
         self.compute_type = compute_type
