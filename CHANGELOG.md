@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.12.1] – 2026-12-10
+
 ### Sicherheit
 - **minimatch 11.0.10** statt 11.0.4 im Frontend (npm-`override` in `package.json`, weil ESLint noch Version 10 verlangt). Die Version schliesst eine quadratische Laufzeit bei langen Wildcard-Mustern (Dependabot #6, hoch) und GHSA-3924-r96c-gp9w (Cache-Schlüssel, niedrig). `minimatch` gehört nur zu den Build-Werkzeugen und ist nicht im Web-Image; RadioMoni ist nicht betroffen.
 
