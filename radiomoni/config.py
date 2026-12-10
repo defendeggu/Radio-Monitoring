@@ -112,6 +112,11 @@ ASR_PREPROCESS_MIN_SECONDS: float = _float('ASR_PREPROCESS_MIN_SECONDS', 0.5)
 ASR_DATASET_DIR: str = os.getenv('ASR_DATASET_DIR', '').strip()
 ASR_DATASET_MAX_MB: int = _int('ASR_DATASET_MAX_MB', 2000)
 
+# Level of AM in VOX recordings: "peak" scales every 50 ms block to full scale (as before;
+# pumps and lifts the noise between words), "carrier" divides by the carrier level, so the
+# audio keeps its real modulation depth (recommended for the airband).
+VOX_AM_GAIN: str = os.getenv('VOX_AM_GAIN', '').strip().lower() or 'peak'
+
 # Decoders/transcription fall back to fake data only when this is enabled.
 SIMULATION_MODE: bool = _bool('SIMULATION_MODE')
 
