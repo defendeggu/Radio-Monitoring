@@ -4,6 +4,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.12.0] – 2026-12-10
+
+### Neu
+- **Kibana-Filter für Tags und POCSAG-Töne**: Die Dashboards ADS-B und POCSAG haben oben Steuerelemente ([usage.md](docs/usage.md#flugzeuge-taggen)).
+  - ADS-B: *Tag* (alle Tags des Zeitraums, mehrere wählbar, auch ausschliessen; neue Tags erscheinen ohne neuen Import) und *Empfänger*.
+  - POCSAG: *Inhalt* (*Text* / *Nur Ton*) blendet die Meldungen ohne Text aus, *Meldungsart* filtert nach `message_type`. Neues Laufzeitfeld `inhalt` in der Data View `radio-pocsag-*`; es zählt auch die älteren Meldungen, die als `unknown` ohne Text gespeichert sind. Neue Kacheln *Nur Ton* und *Mit Text* (bisher nur Alpha), das Diagramm *Meldungsarten* trennt *Nur Ton* von Alpha, Numerisch und Andere.
+  - Update: `./scripts/import-kibana-dashboards.sh`.
+
 ## [5.11.0] – 2026-12-01
 
 ### Neu

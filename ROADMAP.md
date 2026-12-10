@@ -1,6 +1,6 @@
 # Roadmap
 
-Stand: 2026-12-01 (Version 5.11.0). Erledigtes steht im [CHANGELOG](CHANGELOG.md).
+Stand: 2026-12-10 (Version 5.12.0). Erledigtes steht im [CHANGELOG](CHANGELOG.md).
 
 ## Offen
 
