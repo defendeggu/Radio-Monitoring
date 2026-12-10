@@ -4,6 +4,25 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+### Neu
+- **ATC-Profil für Flugfunk** (standardmässig aus, `ASR_ATC_ENABLED=true`): Für AM von 118 bis 137 MHz (VOX, Aufnahmen, `/capture/transcribe`, oder ausdrücklich mit `asr_profile=atc`) transkribiert RadioMoni mit eigenen Einstellungen ([README](README.md#atc-modelle--benchmark), [configuration.md](docs/configuration.md#atc-profil-flugfunk)).
+  - Vorverarbeitung nur für Whisper: Bandpass 300–3400 Hz, Squelch-Rauschen am Anfang und Ende abschneiden, Pegel angleichen, Mindestlänge.
+  - Decoding: Englisch, `condition_on_previous_text` aus, kurze VAD-Pausen, Beam 5.
+  - `config/atc_vocabulary.txt`: Prompt, Hotwords (Schweizer Flugplätze, Airlines, ICAO-Alphabet) und bekannte Halluzinationen; Änderungen gelten ohne Neustart.
+  - Halluzinationsfilter pro Segment (`no_speech_prob`, `avg_logprob`, Wiederholungen, Floskeln, zurückgelesener Prompt). Verworfenes steht mit Grund in `rejected_segments`.
+  - Eigenes Modell möglich (`ASR_ATC_MODEL`, z. B. `jacktol/whisper-medium.en-fine-tuned-for-ATC-faster-whisper`).
+  - Neue Felder in `radio-captures-*`: `asr_profile`, `asr_model`, `avg_logprob`, `no_speech_prob`, `rejected_segments` (Index-Template Version 6).
+- **`scripts/convert_model.sh`**: konvertiert Whisper-Modelle von Hugging Face nach CTranslate2, in einem Wegwerf-Container ins Volume `whisper-models`. Ergänzt fehlende Tokenizer- und Preprocessor-Dateien und prüft die Mel-Bins.
+- **`scripts/benchmark_asr.sh`**: Benchmark mit eigenen Aufnahmen und Referenztexten. Vergleicht Modelle × Vorverarbeitung × Prompt; misst WER, CER, Fehler bei Zahlen und Rufzeichen, Echtzeitfaktor, RAM/VRAM. Ergebnis als Markdown und CSV ([benchmark/README.md](benchmark/README.md)).
+- **Datensatz für Finetuning** (`ASR_DATASET_DIR`): jeder ATC-Funkspruch als 16-kHz-WAV mit `metadata.csv` im Format `audiofolder` von Hugging Face `datasets`; Grösse begrenzt mit `ASR_DATASET_MAX_MB`.
+- **`VOX_AM_GAIN=carrier`**: AM-Pegel in VOX-Aufnahmen aus dem Trägerpegel statt pro 50-ms-Block. Der echte Modulationsgrad bleibt erhalten, das Rauschen zwischen den Worten wird nicht mehr hochgezogen. Standard bleibt `peak`.
+
+### Abhängigkeiten
+- `jiwer` 4.0.0 (Fehlerraten im Benchmark).
+
+### Update
+- `docker compose build radio-api && docker compose up -d radio-api` (vorher prüfen, dass keine SDR-Session läuft). Das neue Index-Template wird mit `scripts/setup-elk-users.sh` geladen und gilt ab dem nächsten Tagesindex.
+
 ## [5.12.1] – 2026-12-10
 
 ### Sicherheit

@@ -38,7 +38,39 @@ Generierte Secrets: `REDIS_PASSWORD`, `ELASTIC_PASSWORD`, `KIBANA_SYSTEM_PASSWOR
 | `WHISPER_COMPUTE_TYPE` | `int8` | CPU: `int8`; GPU: `float16` |
 | `WHISPER_INITIAL_PROMPT` | – | Vokabular-Hinweis für alle Transkriptionen (Rufzeichen, Ortsnamen) |
 
-Pro Aufnahme lassen sich Sprache, `beam_size`, `initial_prompt` und `task` (`transcribe`/`translate`) zusätzlich in der API bzw. der Weboberfläche setzen.
+Pro Aufnahme lassen sich Sprache, `beam_size`, `initial_prompt` und `task` (`transcribe`/`translate`) zusätzlich in der API bzw. der Weboberfläche setzen, in der API auch das Profil (`asr_profile`).
+
+### ATC-Profil (Flugfunk)
+
+Eigene Einstellungen für AM-Sprechfunk im Flugfunkband 118–137 MHz: VOX, Aufnahmen und `/capture/transcribe`. Ohne `ASR_ATC_ENABLED` ändert sich nichts. Mit `asr_profile=atc` in einer Anfrage gilt das Profil auch so, mit `asr_profile=default` nie. Überblick, Modelle und Benchmark: [README](../README.md#atc-modelle--benchmark).
+
+Leere Werte bedeuten den Standard.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `ASR_ATC_ENABLED` | `false` | Profil für AM im Flugfunkband einschalten |
+| `ASR_ATC_MODEL` | – | Modell des Profils: Name (`medium.en`), Hugging-Face-Repo im CTranslate2-Format oder ein mit `scripts/convert_model.sh` konvertiertes Modell (Name des Ordners in `ct2/`). Leer = das Modell aus `WHISPER_MODEL`, kein zweites Modell im Speicher. |
+| `ASR_ATC_DEVICE` / `ASR_ATC_COMPUTE_TYPE` | wie `WHISPER_*` | Gerät und Rechenformat dieses Modells |
+| `ASR_ATC_LANGUAGE` | `en` | Sprache; `auto` = erkennen lassen |
+| `ASR_ATC_BEAM_SIZE` | `5` | Beam-Suche |
+| `ASR_ATC_VAD` | `true` | Sprachaktivitäts-Erkennung (Silero) |
+| `ASR_ATC_VAD_THRESHOLD` | `0.5` | Schwelle der Sprachaktivitäts-Erkennung |
+| `ASR_ATC_VAD_MIN_SILENCE_MS` | `300` | Pause, ab der ein Segment endet (Standard sonst 500) |
+| `ASR_ATC_VAD_SPEECH_PAD_MS` | `200` | Rand um erkannte Sprache |
+| `ASR_ATC_VOCABULARY` | `config/atc_vocabulary.txt` | Vokabeldatei mit Prompt, Hotwords und bekannten Halluzinationen. Wird bei Änderungen neu gelesen; `config/` ist schreibgeschützt in den Container eingebunden. |
+| `ASR_ATC_PROMPT` / `ASR_ATC_HOTWORDS` | `true` | Prompt bzw. Hotwords aus der Vokabeldatei verwenden |
+| `ASR_ATC_NO_SPEECH_MAX` / `ASR_ATC_LOGPROB_MIN` | `0.6` / `-1.0` | Segment verwerfen, wenn `no_speech_prob` darüber **und** `avg_logprob` darunter liegt |
+| `ASR_ATC_LOGPROB_FLOOR` | `-1.5` | Segment verwerfen, wenn `avg_logprob` darunter liegt |
+| `ASR_ATC_COMPRESSION_MAX` | `2.4` | Segment verwerfen, wenn es sich wiederholt (Kompressionsrate) |
+| `ASR_PREPROCESS` | `true` | Vorverarbeitung einschalten (wirkt nur auf das Audio für Whisper, die WAV bleibt unverändert) |
+| `ASR_PREPROCESS_BANDPASS` | `300-3400` | Bandpass in Hz; `off` = aus |
+| `ASR_PREPROCESS_NORMALIZE` | `peak` | Pegel: `peak` (−1 dBFS), `rms` (−20 dBFS) oder `off` |
+| `ASR_PREPROCESS_TRIM` | `true` | Squelch-Rauschen am Anfang und Ende abschneiden |
+| `ASR_PREPROCESS_TRIM_DB` | `8` | Was so viel dB über dem Rauschboden des Segments liegt, gilt als Signal |
+| `ASR_PREPROCESS_MIN_SECONDS` | `0.5` | Kürzere Segmente (nach dem Schneiden) gehen nicht an Whisper |
+| `ASR_DATASET_DIR` | – | Datensatz für späteres Finetuning: jeder ATC-Funkspruch als 16-kHz-WAV plus `metadata.csv` (HF `audiofolder`). Leer = aus. Vorschlag: `/app/recordings/asr-dataset` (auf dem Host `recordings/asr-dataset`). |
+| `ASR_DATASET_MAX_MB` | `2000` | Darüber werden die ältesten Einträge gelöscht |
+| `VOX_AM_GAIN` | `peak` | Pegel von AM in VOX-Aufnahmen: `peak` normalisiert jeden 50-ms-Block (bisher; Rauschen zwischen den Worten wird laut), `carrier` teilt durch den Trägerpegel und behält den echten Modulationsgrad (empfohlen für Flugfunk) |
 
 ## Aufnahmen
 
@@ -185,7 +217,39 @@ Generated secrets: `REDIS_PASSWORD`, `ELASTIC_PASSWORD`, `KIBANA_SYSTEM_PASSWORD
 | `WHISPER_COMPUTE_TYPE` | `int8` | CPU: `int8`; GPU: `float16` |
 | `WHISPER_INITIAL_PROMPT` | – | vocabulary hint for all transcriptions (callsigns, place names) |
 
-Language, `beam_size`, `initial_prompt` and `task` (`transcribe`/`translate`) can also be set per recording in the API or the web interface.
+Language, `beam_size`, `initial_prompt` and `task` (`transcribe`/`translate`) can also be set per recording in the API or the web interface, in the API also the profile (`asr_profile`).
+
+#### ATC profile (airband)
+
+Settings of their own for AM voice in the airband 118–137 MHz: VOX, captures and `/capture/transcribe`. Without `ASR_ATC_ENABLED` nothing changes. `asr_profile=atc` in a request selects the profile anyway, `asr_profile=default` never. Overview, models and benchmark: [README](../README.md#atc-models--benchmark).
+
+Empty values mean the default.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ASR_ATC_ENABLED` | `false` | use the profile for AM in the airband |
+| `ASR_ATC_MODEL` | – | model of the profile: name (`medium.en`), Hugging Face repository in CTranslate2 format or a model converted with `scripts/convert_model.sh` (folder name in `ct2/`). Empty = the `WHISPER_MODEL` instance, no second model in memory. |
+| `ASR_ATC_DEVICE` / `ASR_ATC_COMPUTE_TYPE` | as `WHISPER_*` | device and compute type of this model |
+| `ASR_ATC_LANGUAGE` | `en` | language; `auto` = detect |
+| `ASR_ATC_BEAM_SIZE` | `5` | beam search |
+| `ASR_ATC_VAD` | `true` | voice activity detection (Silero) |
+| `ASR_ATC_VAD_THRESHOLD` | `0.5` | threshold of the voice activity detection |
+| `ASR_ATC_VAD_MIN_SILENCE_MS` | `300` | pause that ends a segment (otherwise 500) |
+| `ASR_ATC_VAD_SPEECH_PAD_MS` | `200` | margin around detected speech |
+| `ASR_ATC_VOCABULARY` | `config/atc_vocabulary.txt` | vocabulary file with prompt, hotwords and known hallucinations. Read again when it changes; `config/` is mounted read-only into the container. |
+| `ASR_ATC_PROMPT` / `ASR_ATC_HOTWORDS` | `true` | use the prompt / hotwords of the vocabulary file |
+| `ASR_ATC_NO_SPEECH_MAX` / `ASR_ATC_LOGPROB_MIN` | `0.6` / `-1.0` | reject a segment when `no_speech_prob` is above **and** `avg_logprob` below |
+| `ASR_ATC_LOGPROB_FLOOR` | `-1.5` | reject a segment when `avg_logprob` is below |
+| `ASR_ATC_COMPRESSION_MAX` | `2.4` | reject a segment that repeats itself (compression ratio) |
+| `ASR_PREPROCESS` | `true` | preprocessing (only the audio given to Whisper; the WAV stays unchanged) |
+| `ASR_PREPROCESS_BANDPASS` | `300-3400` | band-pass in Hz; `off` = none |
+| `ASR_PREPROCESS_NORMALIZE` | `peak` | level: `peak` (−1 dBFS), `rms` (−20 dBFS) or `off` |
+| `ASR_PREPROCESS_TRIM` | `true` | cut squelch noise at start and end |
+| `ASR_PREPROCESS_TRIM_DB` | `8` | what is this many dB above the noise floor of the segment counts as signal |
+| `ASR_PREPROCESS_MIN_SECONDS` | `0.5` | shorter segments (after cutting) are not given to Whisper |
+| `ASR_DATASET_DIR` | – | dataset for later fine-tuning: every ATC transmission as 16 kHz WAV plus `metadata.csv` (HF `audiofolder`). Empty = off. Suggestion: `/app/recordings/asr-dataset` (on the host `recordings/asr-dataset`). |
+| `ASR_DATASET_MAX_MB` | `2000` | above this, the oldest entries are deleted |
+| `VOX_AM_GAIN` | `peak` | level of AM in VOX recordings: `peak` normalises every 50 ms block (as before; the noise between words gets loud), `carrier` divides by the carrier level and keeps the real modulation depth (recommended for the airband) |
 
 ### Recordings
 

@@ -63,6 +63,7 @@ Für die Dauerüberwachung eines Sprachkanals. Aufgezeichnet wird nur, solange e
 - **Squelch:** Abstand zum gemessenen Rauschpegel in dB. Niedriger ist empfindlicher, löst aber häufiger fehl aus.
 - **Nachlaufzeit:** So lange bleibt die Aufnahme nach dem Signalende offen, damit kurze Pausen einen Durchgang nicht zerteilen.
 - Durchgänge über 60 s werden in mehrere Dateien aufgeteilt.
+- **Flugfunk** (AM, 118–137 MHz): Mit `ASR_ATC_ENABLED=true` transkribiert das ATC-Profil (Vorverarbeitung, Englisch, Vokabular, Halluzinationsfilter; [README](../README.md#atc-modelle--benchmark)). In der API wählt `asr_profile` (`auto`, `atc`, `default`) das Profil pro Session. Mit `VOX_AM_GAIN=carrier` klingen die Aufnahmen ruhiger, weil das Rauschen zwischen den Worten nicht mehr hochgezogen wird.
 
 Die Liste der Durchgänge aktualisiert sich live. Ein Klick auf einen Eintrag spielt ihn ab.
 
@@ -233,6 +234,7 @@ For continuously monitoring a voice channel. Recording only happens while a sign
 - **Squelch:** distance to the measured noise level in dB. Lower is more sensitive, but triggers falsely more often.
 - **Hang time:** the recording stays open this long after the signal ends, so that short pauses do not split a transmission.
 - Transmissions longer than 60 s are split into several files.
+- **Airband** (AM, 118–137 MHz): with `ASR_ATC_ENABLED=true` the ATC profile transcribes (preprocessing, English, vocabulary, hallucination guard; [README](../README.md#atc-models--benchmark)). In the API, `asr_profile` (`auto`, `atc`, `default`) selects the profile per session. With `VOX_AM_GAIN=carrier` the recordings sound calmer because the noise between words is no longer raised.
 
 The list of transmissions updates live. Clicking an entry plays it.
 
