@@ -4,6 +4,8 @@ Faster-Whisper transcription service.
 
 Models: tiny, base, small, medium, large-v3, large-v3-turbo, distil-large-v3, ...
 (any name or path faster-whisper accepts). Models are cached in HF_HOME.
+A bare name that matches a folder in $HF_HOME/ct2/ (models converted with
+scripts/convert_model.sh) loads that folder.
 
 Simulated (fake) transcriptions are only returned when SIMULATION_MODE=true.
 Real errors are raised instead of being hidden behind fake text.
@@ -30,6 +32,14 @@ SUPPORTED_MODELS = ['tiny', 'base', 'small', 'medium', 'large-v2', 'large-v3', '
                     'distil-large-v3', 'distil-medium.en', 'distil-small.en']
 
 
+def resolve_model(name: str) -> str:
+    """Name of a converted model in $HF_HOME/ct2/ → its path; anything else unchanged."""
+    if not name or os.sep in name or '/' in name:
+        return name
+    path = os.path.join(os.getenv('HF_HOME', './models'), 'ct2', name)
+    return path if os.path.isfile(os.path.join(path, 'model.bin')) else name
+
+
 class SegmentDict(TypedDict):
     """Type definition for transcription segment"""
     start: float
@@ -49,6 +59,13 @@ class TranscriptionResult(TypedDict, total=False):
     model: str
     simulation_mode: bool
     warning: str
+    # speech recognition profile (radiomoni.asr), absent for the default behaviour
+    asr_profile: str
+    avg_logprob: Optional[float]
+    no_speech_prob: Optional[float]
+    rejected_segments: list[dict[str, Any]]
+    rejected: str
+    preprocess: dict[str, Any]
 
 
 class TranscriptionService:
@@ -80,12 +97,14 @@ class TranscriptionService:
             return
         if self.device != 'cpu':
             try:
-                self.model = WhisperModel(self.model_name, device=self.device, compute_type=self.compute_type)
+                self.model = WhisperModel(resolve_model(self.model_name), device=self.device,
+                                          compute_type=self.compute_type)
                 self._self_test()
             except Exception as e:
                 self._fall_back_to_cpu(e)
         if self.model is None:
-            self.model = WhisperModel(self.model_name, device=self.device, compute_type=self.compute_type)
+            self.model = WhisperModel(resolve_model(self.model_name), device=self.device,
+                                      compute_type=self.compute_type)
         logger.info(f"Whisper model loaded on {self.device} ({self.compute_type})")
 
     def _self_test(self) -> None:
@@ -121,7 +140,7 @@ class TranscriptionService:
                 return self._simulate_transcription(audio_file)
             raise RuntimeError("Whisper model is not loaded")
 
-        segments, info = self.model.transcribe(
+        segments, info = self.run(
             audio_file,
             language=language,
             task=task,
@@ -151,6 +170,17 @@ class TranscriptionService:
         logger.info(f"Transcription complete: language={result['language']} "
                     f"({result['language_probability']:.0%}), duration={result['duration']:.1f}s")
         return result
+
+    def run(self, audio: Any, **options: Any) -> tuple[list[Any], Any]:
+        """
+        faster-whisper with arbitrary options; ``audio`` is a path or 16 kHz float32 samples.
+
+        Returns the decoded segments (as a list) and the TranscriptionInfo.
+        """
+        if self.model is None:
+            raise RuntimeError("Whisper model is not loaded")
+        segments, info = self.model.transcribe(audio, **options)
+        return list(segments), info
 
     def _simulate_transcription(self, audio_file: str) -> TranscriptionResult:
         """Fake transcription for tests and demos (SIMULATION_MODE=true only)."""

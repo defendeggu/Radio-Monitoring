@@ -22,6 +22,13 @@ def _int(name: str, default: int) -> int:
     return int(value)
 
 
+def _float(name: str, default: float) -> float:
+    value = os.getenv(name)
+    if value is None or value.strip() == '':
+        return default
+    return float(value)
+
+
 def _list(name: str) -> list[str]:
     return [item.strip() for item in os.getenv(name, '').split(',') if item.strip()]
 
@@ -63,6 +70,47 @@ WHISPER_DEVICE: str = os.getenv('WHISPER_DEVICE', 'cpu')
 WHISPER_COMPUTE_TYPE: str = os.getenv('WHISPER_COMPUTE_TYPE', 'int8')
 WHISPER_BEAM_SIZE: int = _int('WHISPER_BEAM_SIZE', 5)
 WHISPER_INITIAL_PROMPT: str | None = os.getenv('WHISPER_INITIAL_PROMPT') or None
+
+# --- ATC speech recognition profile (airband AM, 118-137 MHz) ----------------
+# Off by default: every transcription behaves as before. When enabled, AM voice
+# in the airband (VOX, captures, /capture/transcribe) uses the settings below;
+# asr_profile=atc in a request selects them explicitly.
+ASR_ATC_ENABLED: bool = _bool('ASR_ATC_ENABLED', False)
+# Model for the profile: name, Hugging Face repo (CTranslate2 format) or a path such as
+# /app/models/ct2/<name> (scripts/convert_model.sh). Empty = the WHISPER_MODEL instance.
+ASR_ATC_MODEL: str = os.getenv('ASR_ATC_MODEL', '').strip()
+ASR_ATC_DEVICE: str = os.getenv('ASR_ATC_DEVICE', '').strip() or WHISPER_DEVICE
+ASR_ATC_COMPUTE_TYPE: str = os.getenv('ASR_ATC_COMPUTE_TYPE', '').strip() or WHISPER_COMPUTE_TYPE
+_atc_language = os.getenv('ASR_ATC_LANGUAGE', '').strip().lower()
+ASR_ATC_LANGUAGE: str | None = None if _atc_language == 'auto' else (_atc_language or 'en')   # auto = detect
+ASR_ATC_BEAM_SIZE: int = _int('ASR_ATC_BEAM_SIZE', 5)
+ASR_ATC_VAD: bool = _bool('ASR_ATC_VAD', True)
+ASR_ATC_VAD_THRESHOLD: float = _float('ASR_ATC_VAD_THRESHOLD', 0.5)
+ASR_ATC_VAD_MIN_SILENCE_MS: int = _int('ASR_ATC_VAD_MIN_SILENCE_MS', 300)
+ASR_ATC_VAD_SPEECH_PAD_MS: int = _int('ASR_ATC_VAD_SPEECH_PAD_MS', 200)
+# Prompt, hotwords and known hallucinations (sections [prompt], [hotwords], [hallucinations])
+ASR_ATC_VOCABULARY: str = os.getenv('ASR_ATC_VOCABULARY', '').strip() or 'config/atc_vocabulary.txt'
+ASR_ATC_PROMPT: bool = _bool('ASR_ATC_PROMPT', True)
+ASR_ATC_HOTWORDS: bool = _bool('ASR_ATC_HOTWORDS', True)
+# Hallucination guard: a segment is rejected when it is probably no speech
+# (no_speech_prob above NO_SPEECH_MAX and avg_logprob below LOGPROB_MIN), when the
+# model is very unsure (avg_logprob below LOGPROB_FLOOR), when it repeats itself
+# (compression ratio above COMPRESSION_MAX) or when it matches a known hallucination.
+ASR_ATC_NO_SPEECH_MAX: float = _float('ASR_ATC_NO_SPEECH_MAX', 0.6)
+ASR_ATC_LOGPROB_MIN: float = _float('ASR_ATC_LOGPROB_MIN', -1.0)
+ASR_ATC_LOGPROB_FLOOR: float = _float('ASR_ATC_LOGPROB_FLOOR', -1.5)
+ASR_ATC_COMPRESSION_MAX: float = _float('ASR_ATC_COMPRESSION_MAX', 2.4)
+# Audio preprocessing for the profile (only the audio given to Whisper; the WAV is kept as is)
+ASR_PREPROCESS: bool = _bool('ASR_PREPROCESS', True)
+ASR_PREPROCESS_BANDPASS: str = os.getenv('ASR_PREPROCESS_BANDPASS', '').strip() or '300-3400'   # off = none
+ASR_PREPROCESS_NORMALIZE: str = os.getenv('ASR_PREPROCESS_NORMALIZE', '').strip().lower() or 'peak'   # peak|rms|off
+ASR_PREPROCESS_TRIM: bool = _bool('ASR_PREPROCESS_TRIM', True)
+ASR_PREPROCESS_TRIM_DB: float = _float('ASR_PREPROCESS_TRIM_DB', 8.0)
+ASR_PREPROCESS_MIN_SECONDS: float = _float('ASR_PREPROCESS_MIN_SECONDS', 0.5)
+# Dataset for later fine-tuning: every ATC transmission as 16 kHz WAV + metadata.csv
+# (Hugging Face "audiofolder"). Empty = off. The oldest entries go above MAX_MB.
+ASR_DATASET_DIR: str = os.getenv('ASR_DATASET_DIR', '').strip()
+ASR_DATASET_MAX_MB: int = _int('ASR_DATASET_MAX_MB', 2000)
 
 # Decoders/transcription fall back to fake data only when this is enabled.
 SIMULATION_MODE: bool = _bool('SIMULATION_MODE')
