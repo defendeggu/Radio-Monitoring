@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.13.0] – 2026-12-10
+
 ### Neu
 - **ATC-Profil für Flugfunk** (standardmässig aus, `ASR_ATC_ENABLED=true`): Für AM von 118 bis 137 MHz (VOX, Aufnahmen, `/capture/transcribe`, oder ausdrücklich mit `asr_profile=atc`) transkribiert RadioMoni mit eigenen Einstellungen ([README](README.md#atc-modelle--benchmark), [configuration.md](docs/configuration.md#atc-profil-flugfunk)).
   - Vorverarbeitung nur für Whisper: Bandpass 300–3400 Hz, Squelch-Rauschen am Anfang und Ende abschneiden, Pegel angleichen, Mindestlänge.
