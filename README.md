@@ -11,7 +11,7 @@ Funküberwachung mit Software Defined Radio: aufnehmen, dekodieren, transkribier
 ## Funktionen
 
 - **Sprache:** FM/AM/SSB aufnehmen und mit [faster-whisper](https://github.com/SYSTRAN/faster-whisper) transkribieren, auf CPU oder NVIDIA-GPU
-- **VOX-Aufnahme:** einen Kanal dauerhaft überwachen. Aufgenommen und transkribiert wird nur, wenn jemand sendet.
+- **VOX-Aufnahme:** einen Kanal dauerhaft überwachen. Aufgenommen und transkribiert wird nur, wenn jemand sendet. Für Flugfunk gibt es ein eigenes ATC-Profil mit Vorverarbeitung, Vokabular und Halluzinationsfilter ([ATC-Modelle & Benchmark](#atc-modelle--benchmark)).
 - **Spektrum / Wasserfall:** Frequenzbereich live ansehen und im Browser mithören (FM, AM, SSB, CW). Gibt das SDR automatisch frei, sobald ein anderer Job startet.
 - **CW-Decoder:** Morse auf Kurzwelle live dekodieren, mit automatischer Tempo- und Frequenzanpassung. Daneben die aktuellen Spots des Reverse Beacon Network; ein Klick stellt den Empfänger auf die Station.
 - **Contest-Skimmer:** alle CW-Signale eines Bandsegments gleichzeitig dekodieren (SSB experimentell mit Whisper und Phonetik-Parser, mit Ausschnitt zum Nachhören) und die Rufzeichen nach Contest-Reglement einstufen (neuer Multiplikator, selten, doppelt). Meldet in die Bandmap von N1MM+ (eingebauter DX-Cluster), liest das Log live aus N1MM+ und blendet beim eigenen Senden aus. CQ WW, CQ WPX, IARU-Fieldday, IARU HF Championship, die KW- und UKW-Contests der USKA und die IARU-UKW-Contests.
@@ -98,6 +98,56 @@ flowchart LR
 - Jedes dekodierte Paket wird gespeichert, live an die Oberfläche geschickt und gegen die Alarmregeln geprüft.
 - OnAir (optional, Profil `onair`) läuft in einem eigenen Container ohne Internetzugang. Es öffnet das SDR nur, solange RadioMoni die SDR-Sperre dafür hält; seine Meldungen landen wie alle anderen in Elasticsearch ([docs/onair.md](docs/onair.md)).
 
+## ATC-Modelle & Benchmark
+
+Flugfunk ist für Whisper schwierig: AM mit Rauschen, schnelle Sprache, Zahlen und Rufzeichen. Dazu kommt das Squelch-Rauschen am Ende jeder VOX-Aufnahme. Die Standardmodelle erkennen oft eine falsche Sprache oder erfinden Sätze wie „Thanks for watching“. Das **ATC-Profil** setzt dort an. Es ist standardmässig aus; eingeschaltet gilt es für AM von 118 bis 137 MHz (VOX, Aufnahmen, `/capture/transcribe`):
+
+- **Vorverarbeitung** (nur für Whisper, die WAV bleibt): 16 kHz mono, Bandpass 300–3400 Hz, Squelch-Rauschen am Anfang und Ende abschneiden, Pegel angleichen, zu kurze Segmente verwerfen.
+- **Decoding**: Englisch fest, `condition_on_previous_text` aus, Sprachaktivitäts-Erkennung mit kurzen Pausen, Beam 5.
+- **Vokabular** in [`config/atc_vocabulary.txt`](config/atc_vocabulary.txt): Prompt und Hotwords mit Schweizer Kontext (Zurich/Bern/Geneva Tower, Swiss, Edelweiss, Rega, QNH, LSZH …) und eine Liste bekannter Halluzinationen. Änderungen gelten ohne Neustart.
+- **Halluzinationsfilter**: Segmente mit hoher `no_speech_prob`, tiefer `avg_logprob`, Wiederholungen, bekannten Floskeln oder zurückgelesenem Prompt landen nicht im Text, sondern in `rejected_segments` mit Grund.
+- **Eigenes Modell** möglich (`ASR_ATC_MODEL`), sonst gilt das Hauptmodell.
+- **Datensatz** (`ASR_DATASET_DIR`): jeder Funkspruch als WAV mit automatischem Transkript in `metadata.csv`, ladbar mit Hugging Face `datasets` (`audiofolder`). Damit lässt sich später ein Modell auf die eigenen Frequenzen nachtrainieren.
+
+```bash
+# .env
+ASR_ATC_ENABLED=true
+ASR_ATC_MODEL=jacktol/whisper-medium.en-fine-tuned-for-ATC-faster-whisper   # optional
+VOX_AM_GAIN=carrier          # AM-Pegel aus dem Träger statt pro 50-ms-Block (empfohlen)
+```
+
+Danach `docker compose up -d radio-api` (vorher prüfen, dass keine SDR-Session läuft). Alle Einstellungen: [docs/configuration.md](docs/configuration.md#atc-profil-flugfunk).
+
+**Modelle**
+
+| Modell | Format | Hinweis |
+|---|---|---|
+| `jacktol/whisper-medium.en-fine-tuned-for-ATC-faster-whisper` | CTranslate2 | direkt nutzbar, auf ATC trainiert, läuft auf der CPU |
+| `jacktol/whisper-large-v3-finetuned-for-ATC` | Transformers | konvertieren, GPU empfohlen |
+| `jlvdoorn/whisper-large-v3-atco2-asr-atcosim` | Transformers | konvertieren, GPU empfohlen |
+| `SingularityUS/ATC-whisper-turbo-v1` | Transformers | konvertieren; Lizenz „other“, vor Gebrauch lesen |
+| `large-v3`, `large-v3-turbo`, `medium.en` | CTranslate2 | Vergleichsbasis |
+
+Modelle im Transformers-Format werden mit [`scripts/convert_model.sh`](scripts/convert_model.sh) in einem Wegwerf-Container nach CTranslate2 konvertiert und landen im Volume `whisper-models`:
+
+```bash
+scripts/convert_model.sh jacktol/whisper-large-v3-finetuned-for-ATC atc-large-v3
+# danach ASR_ATC_MODEL=atc-large-v3
+```
+
+Das Skript ergänzt fehlende `tokenizer.json` und `preprocessor_config.json` aus dem Basismodell und prüft die Mel-Bins (large-v3: 128). Ein large-v3-Modell braucht zum Konvertieren etwa 8 GB freien RAM. Auf der CPU ist es für den Dauerbetrieb zu langsam (Echtzeitfaktor über 1): Dort ist `medium.en` die obere Grenze, large-v3 und turbo gehören auf eine GPU (`docker-compose.gpu.yml`).
+
+**Benchmark mit eigenen Aufnahmen**
+
+```bash
+scripts/benchmark_asr.sh sample --count 50 --frequency 118.1   # Aufnahmen holen, leere .txt dazu
+# … jede benchmark/data/*.txt von Hand mit dem Gesagten füllen …
+scripts/benchmark_asr.sh run --threads 4 \
+  --models small,medium.en,jacktol/whisper-medium.en-fine-tuned-for-ATC-faster-whisper
+```
+
+Der Benchmark vergleicht Modelle mit und ohne Vorverarbeitung und Prompt. Er misst WER, CER, Fehler bei Zahlen und Rufzeichen, Echtzeitfaktor und RAM bzw. VRAM. Das Ergebnis landet als Markdown-Tabelle und CSV in `benchmark/results/`. Der laufende API-Container wird dafür nicht neu gestartet. Anleitung: [benchmark/README.md](benchmark/README.md).
+
 ## Dokumentation
 
 | Thema | Datei |
@@ -161,7 +211,7 @@ Radio monitoring with software defined radio: record, decode, transcribe, search
 ### Features
 
 - **Voice:** record FM/AM/SSB and transcribe it with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), on CPU or NVIDIA GPU
-- **VOX recording:** monitor a channel continuously. Recording and transcription only happen while someone is transmitting.
+- **VOX recording:** monitor a channel continuously. Recording and transcription only happen while someone is transmitting. An ATC profile with preprocessing, vocabulary and hallucination guard handles the airband ([ATC models & benchmark](#atc-models--benchmark)).
 - **Spectrum / waterfall:** watch a frequency range live and listen in the browser (FM, AM, SSB, CW). Frees the SDR automatically as soon as another job starts.
 - **CW decoder:** decode Morse on shortwave live, with automatic speed and frequency tracking. Next to it the current spots of the Reverse Beacon Network; a click tunes the receiver to the station.
 - **Contest skimmer:** decode every CW signal of a band segment at once (SSB experimental with Whisper and a phonetic parser, with a clip to listen back) and classify the callsigns by the contest rules (new multiplier, rare, dupe). Reports to the N1MM+ bandmap (built-in DX cluster), reads the log live from N1MM+ and blanks while you transmit. CQ WW, CQ WPX, IARU Fieldday, IARU HF Championship, the USKA HF and VHF contests and the IARU VHF contests.
@@ -247,6 +297,23 @@ flowchart LR
 - An SDR lock in Redis prevents two jobs from accessing the device at the same time. A second job immediately gets *HTTP 409*. The waterfall is the exception: it frees the SDR as soon as another job starts.
 - Every decoded packet is stored, sent live to the interface and checked against the alert rules.
 - OnAir (optional, profile `onair`) runs in a container of its own without internet access. It opens the SDR only while RadioMoni holds the SDR lock for it; its messages go to Elasticsearch like all others ([docs/onair.md](docs/onair.md#english-version)).
+
+### ATC models & benchmark
+
+Air traffic control is hard for Whisper: noisy AM, fast speech, numbers and call signs, and the squelch noise at the end of every VOX segment. The stock models often detect the wrong language or invent sentences such as "Thanks for watching". The **ATC profile** addresses this. It is off by default; when enabled it applies to AM from 118 to 137 MHz (VOX, captures, `/capture/transcribe`):
+
+- **Preprocessing** (only for Whisper, the WAV is kept): 16 kHz mono, band-pass 300–3400 Hz, squelch noise cut at start and end, level normalisation, segments that are too short are skipped.
+- **Decoding**: English fixed, `condition_on_previous_text` off, voice activity detection with short pauses, beam 5.
+- **Vocabulary** in [`config/atc_vocabulary.txt`](config/atc_vocabulary.txt): prompt and hotwords with Swiss context (Zurich/Bern/Geneva Tower, Swiss, Edelweiss, Rega, QNH, LSZH …) and a list of known hallucinations. Changes apply without a restart.
+- **Hallucination guard**: segments with a high `no_speech_prob`, a low `avg_logprob`, repetitions, known phrases or the prompt read back are moved from the text to `rejected_segments`, with the reason.
+- **Model of its own** (`ASR_ATC_MODEL`), otherwise the main model is used.
+- **Dataset** (`ASR_DATASET_DIR`): every transmission as WAV with its automatic transcript in `metadata.csv`, loadable with Hugging Face `datasets` (`audiofolder`), for fine-tuning a model on your own frequencies later.
+
+Enable it with `ASR_ATC_ENABLED=true` (optionally `ASR_ATC_MODEL=…` and `VOX_AM_GAIN=carrier`), then `docker compose up -d radio-api` (check that no SDR session is running). All settings: [docs/configuration.md](docs/configuration.md#atc-profile-airband).
+
+Models in transformers format (`jacktol/whisper-large-v3-finetuned-for-ATC`, `jlvdoorn/whisper-large-v3-atco2-asr-atcosim`, `SingularityUS/ATC-whisper-turbo-v1`) are converted to CTranslate2 with [`scripts/convert_model.sh`](scripts/convert_model.sh) (`scripts/convert_model.sh <repo> <name>`, then `ASR_ATC_MODEL=<name>`). `jacktol/whisper-medium.en-fine-tuned-for-ATC-faster-whisper` is already in CTranslate2 format and runs on the CPU; large-v3 models need a GPU for continuous use.
+
+Benchmark with your own recordings: `scripts/benchmark_asr.sh sample --count 50 --frequency 118.1`, write what was said into each `benchmark/data/*.txt`, then `scripts/benchmark_asr.sh run --models small,…`. It reports WER, CER, number and call sign errors, real-time factor and RAM/VRAM as a Markdown table and CSV in `benchmark/results/` ([benchmark/README.md](benchmark/README.md), German).
 
 ### Documentation
 
