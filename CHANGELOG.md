@@ -4,6 +4,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.13.1] – 2026-12-11
+
+### Geändert
+- **Emmen Tower im ATC-Prompt** (`config/atc_vocabulary.txt`): Whisper hatte auf einem echten Funkspruch „Emma Tower“ verstanden. Eine Beispielzeile mit Emmen Tower (Piste 04) lenkt die Schreibweise. Die Datei wird ohne Neustart neu gelesen; Update: `git pull`.
+
 ## [5.13.0] – 2026-12-10
 
 ### Neu
