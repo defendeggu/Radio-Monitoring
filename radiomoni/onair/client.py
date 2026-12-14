@@ -113,7 +113,14 @@ class OnAirClient:
         if sample_rate is not None:
             self.post('samplerate', {'hz': int(sample_rate)})
         if gain is None:
-            self.post('autogain', {'on': True})
+            try:
+                self.post('autogain', {'on': True})
+            except OnAirError as e:
+                # OnAir 4.8 has no automatic gain for the HackRF ("not supported"): keep the
+                # device's own gain instead of failing the session
+                if 'not supported' not in str(e):
+                    raise
+                logger.info("OnAir: automatic gain not supported for this radio, using its default gain")
         else:
             self.post('gain', {'db': float(gain)})
 

@@ -58,6 +58,7 @@ class FakeOnAir:
         self.running = False
         self.state = {'family': 7, 'frequencyHz': 100_000_000, 'gainDb': 30}
         self.fail_start = None
+        self.autogain_supported = True
 
     def get(self, url, headers=None, timeout=None):
         path = url.split('/api/v1', 1)[1].strip('/')
@@ -95,6 +96,8 @@ class FakeOnAir:
             self.state['frequencyHz'] = json['hz']
         elif path == 'gain':
             self.state['gainDb'] = json['db']
+        elif path == 'autogain' and not self.autogain_supported:
+            return FakeResponse(400, {'error': 'not supported'})
         return FakeResponse(200, {'ok': True})
 
     def posted(self):
@@ -157,6 +160,9 @@ def test_client_tune_and_errors(onair):
     c = OnAirClient()
     c.tune(18, None, 131_650_000, 40.0)
     assert onair.posted() == ['stop', 'mode', 'frequency', 'gain']
+    c.tune(15, None, None, None)
+    assert onair.posted()[-3:] == ['stop', 'mode', 'autogain']
+    onair.autogain_supported = False          # OnAir 4.8 with a HackRF: the device's own gain
     c.tune(15, None, None, None)
     assert onair.posted()[-3:] == ['stop', 'mode', 'autogain']
     onair.fail_start = 'could not start the receiver: LIBUSB_ERROR_BUSY'
