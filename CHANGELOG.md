@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.14.0] – 2026-12-14
+
 ### Neu
 - **Desktop-App von OnAir am RadioMoni-Empfänger** ([onair.md](docs/onair.md#desktop-app-von-onair)): Mit `ONAIR_SHARE_RTLTCP=true` gibt der OnAir-Container die Rohsamples als rtl_tcp-Server weiter (Port 1234 über den nginx des Web-Interface, standardmässig nur `127.0.0.1`). Die Desktop-App von OnAir, SDR++ oder SDR# nutzen ihn als Netzwerk-Radio und zeigen die vollen Ansichten pro Betriebsart. Die SDR-Sperre bleibt bei RadioMoni. rtl_tcp hat kein Passwort. Update: `docker compose build web-interface onair && docker compose up -d web-interface onair`.
 
