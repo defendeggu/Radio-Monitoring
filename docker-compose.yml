@@ -374,6 +374,8 @@ services:
     environment:
       - TZ=${TZ:-Europe/Zurich}
       - ONAIR_TOKEN=${ONAIR_TOKEN:-}
+      # raw samples as rtl_tcp for the OnAir desktop app (no password; docs/onair.md)
+      - ONAIR_SHARE_RTLTCP=${ONAIR_SHARE_RTLTCP:-false}
     networks: [onair]
     restart: unless-stopped
 
@@ -465,6 +467,8 @@ services:
       - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:8080"
       # OnAir's own page (profile "onair"); the token travels unencrypted, so local only by default
       - "${ONAIR_BIND:-127.0.0.1}:${ONAIR_PORT:-8765}:8765"
+      # OnAir's rtl_tcp share (ONAIR_SHARE_RTLTCP); rtl_tcp has no password, so local only by default
+      - "${ONAIR_SHARE_BIND:-127.0.0.1}:${ONAIR_SHARE_PORT:-1234}:1234"
       # aprs-stats' own page (profile "aprsstats"); it has no login, so local only by default
       - "${APRSSTATS_BIND:-127.0.0.1}:${APRSSTATS_PORT:-8092}:8092"
     networks: [web, onair, aprsstats]

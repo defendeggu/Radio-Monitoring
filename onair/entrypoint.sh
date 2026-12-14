@@ -2,9 +2,16 @@
 # Start onair-server with the settings RadioMoni relies on. They are written again on every start
 # (onair-server writes mode, frequency and gain back into the file; those are kept):
 # - radio-api alone starts and stops the receiver under its SDR lock: autostart=0
-# - no HackRF amplifier, no rtl_tcp share, no OnAir Web, no web relay
+# - no HackRF amplifier, no OnAir Web, no web relay
+# - rtl_tcp share only with ONAIR_SHARE_RTLTCP=true (raw samples for the OnAir desktop app; the
+#   port is reached through the nginx of the web interface, see docs/onair.md)
 # - other computers (radio-api, the nginx proxy) need the token
 set -eu
+
+case "$(printf '%s' "${ONAIR_SHARE_RTLTCP:-false}" | tr '[:upper:]' '[:lower:]')" in
+  1|true|yes|on) SHARE=1 ;;
+  *) SHARE=0 ;;
+esac
 
 CONF=/data/server.conf
 : "${ONAIR_TOKEN:?set ONAIR_TOKEN (16 characters or more) in .env}"
@@ -23,7 +30,8 @@ lan=1
 token=${ONAIR_TOKEN}
 autostart=0
 amp=0
-share_rtltcp=0
+share_rtltcp=${SHARE}
+share_port=1234
 web=0
 web_relay=0
 device=${ONAIR_DEVICE:-HackRF}

@@ -30,6 +30,8 @@ Danach steht die Seite **OnAir** unter *Empfang* in der Weboberfläche.
 | `ONAIR_BIND`, `ONAIR_PORT` | `127.0.0.1`, `8765` | OnAir-Seite über nginx; `0.0.0.0` nur in einem vertrauenswürdigen Netz (der Token geht unverschlüsselt) |
 | `ONAIR_PUBLIC_URL` | leer | Adresse der OnAir-Seite für den Link; leer = `http://<RadioMoni-Host>:ONAIR_PORT` |
 | `ONAIR_CODEC_DIR` | `./onair/codecs` | Ordner mit Sprachcodec-Plugins (siehe unten) |
+| `ONAIR_SHARE_RTLTCP` | `false` | Rohsamples als rtl_tcp-Server für die Desktop-App von OnAir (siehe [Desktop-App](#desktop-app-von-onair)) |
+| `ONAIR_SHARE_BIND`, `ONAIR_SHARE_PORT` | `127.0.0.1`, `1234` | Adresse und Port dafür auf dem Host; rtl_tcp hat kein Passwort |
 
 ## So arbeiten RadioMoni und OnAir zusammen
 
@@ -37,7 +39,7 @@ Danach steht die Seite **OnAir** unter *Empfang* in der Weboberfläche.
 - **Nie ohne Sperre.** Der Container setzt bei jedem Start `autostart=0`. Ein Wächter in der API stoppt OnAir, wenn keine OnAir-Session eine Sperre hält, z. B. nach einem Neustart der API.
 - **Meldungen.** Der Headless-Server hat keinen Event-Stream über die API. Er schreibt die dekodierten Meldungen als JSON-Lines in sein Datenvolume (`events/onair-events.jsonl`, rotiert bei 50 MB). RadioMoni liest dieses Volume nur und speichert jede Meldung in `radio-onair-*`.
 - **Kein Senden.** Die OnAir-API kann senden, der HackRF auch. RadioMoni ruft nur eine feste Liste von Empfangspfaden auf, alles andere (`tx`, RDS, Aufnahmen, Rotor) lehnt der Client ab. Der Headless-Server selbst antwortet auf `tx` mit „not supported“.
-- **Netz.** Der Container hängt nur an einem internen Docker-Netz ohne Internetzugang. Nur die API und der nginx-Proxy erreichen ihn. Update-Prüfung, Web-Relay, OnAir Web und die rtl_tcp-Freigabe sind aus.
+- **Netz.** Der Container hängt nur an einem internen Docker-Netz ohne Internetzugang. Nur die API und der nginx-Proxy erreichen ihn. Update-Prüfung, Web-Relay und OnAir Web sind aus, die rtl_tcp-Freigabe ebenfalls, solange `ONAIR_SHARE_RTLTCP` nicht gesetzt ist.
 - **Geräte.** HackRF und RTL-SDR. SDRplay-Geräte sind im OnAir-Image nicht eingebunden.
 
 ## Betriebsarten
@@ -66,6 +68,23 @@ Getestet am HackRF One: ACARS (131,525–131,825 MHz, echte Meldungen mit Positi
 ## OnAir-Seite
 
 *OnAir-Seite öffnen* zeigt die eigene Seite von OnAir mit Wasserfall, Mithören und Telemetrie. Sie läuft über nginx auf Port 8765 und braucht den Token; der Link bringt ihn mit. Die Seite steuert dasselbe Gerät: Abstimmen ist dort möglich, Starten nur über RadioMoni, damit die SDR-Sperre stimmt.
+
+## Desktop-App von OnAir
+
+Die OnAir-Seite deckt Abstimmen, Wasserfall, Mithören und die wichtigsten Werte ab. Die grossen Ansichten pro Betriebsart (Tabellen, Karten, dekodierter Text) gibt es nur in der Desktop-App von OnAir. Die App kann den Empfänger in RadioMoni als Netzwerk-Radio nutzen: Der Container gibt die Rohsamples als rtl_tcp weiter, die App dekodiert selbst.
+
+1. In `.env`: `ONAIR_SHARE_RTLTCP=true`. Läuft die App auf einem anderen Rechner, zusätzlich `ONAIR_SHARE_BIND=0.0.0.0` (oder die eigene LAN-Adresse des RadioMoni-Rechners).
+2. `docker compose up -d onair web-interface` (vorher prüfen, dass keine SDR-Session läuft).
+3. In RadioMoni eine OnAir-Session starten. Ohne laufenden Empfänger gibt es keine Samples; die Verbindung wird dann sofort geschlossen.
+4. Die Desktop-App installieren ([on-air.dev](https://on-air.dev/)) und dort ein rtl_tcp-Netzwerk-Radio hinzufügen: Adresse des RadioMoni-Rechners, Port `1234` (nicht 8765). SDR++ und SDR# gehen auch.
+
+Hinweise:
+
+- Die App bekommt die Samples mit der Rate und Mittenfrequenz der laufenden OnAir-Session, als 8-Bit-IQ.
+- Die SDR-Sperre bleibt bei RadioMoni, der HackRF wird nie direkt von der App geöffnet.
+- Was nur die App dekodiert, landet nicht in RadioMoni und Kibana; dort ankommt nur, was `onair-server` in seiner Betriebsart dekodiert.
+- **rtl_tcp hat kein Passwort.** Jeder, der den Port erreicht, bekommt die Samples und kann rtl_tcp-Befehle schicken (Frequenz, Verstärkung). Deshalb ist der Port standardmässig nur auf `127.0.0.1` offen; `0.0.0.0` nur in einem vertrauenswürdigen Netz, nie ins Internet weiterleiten.
+- Inhalte nicht öffentlicher Funkverbindungen darfst du auch über diesen Weg nicht weitergeben (siehe [Rechtliches](#rechtliches)).
 
 ## Kibana und Metriken
 
@@ -108,12 +127,23 @@ The variables are listed in the German table above.
 - **Never without a lock.** The container sets `autostart=0` at every start. A watchdog in the API stops OnAir when no OnAir session holds a lock.
 - **Messages.** The headless server has no event stream on its API. It writes the decoded messages as JSON lines into its data volume, which RadioMoni reads read-only and stores in `radio-onair-*`.
 - **No transmitting.** RadioMoni calls a fixed list of receive paths only; the client refuses everything else (`tx`, RDS, recordings, rotator).
-- **Network.** The container is on an internal Docker network without internet access. The update check, web relay, OnAir Web and the rtl_tcp share are off.
+- **Network.** The container is on an internal Docker network without internet access. The update check, web relay and OnAir Web are off, and so is the rtl_tcp share unless `ONAIR_SHARE_RTLTCP` is set.
 - **Devices:** HackRF and RTL-SDR.
 
 ### Modes
 
 Grouped: aviation, radiosondes, digital voice, satellites, maritime, LoRa/mesh, broadcast, sensors/pagers. Modes for public-safety networks (TETRA, TETRAPOL), mobile phone, Wi-Fi, DECT, Bluetooth and military HF are left out on purpose; `ONAIR_ALL_MODES=true` offers all of them (your responsibility). Tested on the HackRF One: ACARS and APRS. Digital voice audio needs codec plug-ins that you get yourself, in `ONAIR_CODEC_DIR`, never in the repository.
+
+### OnAir desktop app
+
+The OnAir page covers tuning, waterfall, listening and the main figures; the big per-mode screens (tables, maps, decoded text) are only in OnAir's desktop app. The app can use RadioMoni's receiver as a network radio: the container shares the raw samples as rtl_tcp and the app decodes itself.
+
+1. In `.env`: `ONAIR_SHARE_RTLTCP=true`. If the app runs on another computer, also `ONAIR_SHARE_BIND=0.0.0.0` (or the LAN address of the RadioMoni computer).
+2. `docker compose up -d onair web-interface` (check first that no SDR session is running).
+3. Start an OnAir session in RadioMoni. Without a running receiver there are no samples and the connection is closed at once.
+4. Install the desktop app ([on-air.dev](https://on-air.dev/)) and add an rtl_tcp network radio: address of the RadioMoni computer, port `1234` (not 8765). SDR++ and SDR# work too.
+
+The app gets the samples at the rate and centre frequency of the running OnAir session (8-bit IQ). The SDR lock stays with RadioMoni; the app never opens the HackRF itself. What only the app decodes does not reach RadioMoni or Kibana. **rtl_tcp has no password:** whoever reaches the port gets the samples and can send rtl_tcp commands (frequency, gain). The port is therefore bound to `127.0.0.1` by default; use `0.0.0.0` only on a trusted network and never forward it to the internet.
 
 ### OnAir page, Kibana, alerts
 
