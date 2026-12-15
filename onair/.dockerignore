@@ -1,0 +1,2 @@
+# Codec plug-ins are mounted at run time (ONAIR_CODEC_DIR), never sent to the build or put in the image
+codecs

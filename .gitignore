@@ -49,3 +49,11 @@ docs/radiomoni-blogbeitrag.md
 docs/krakensdr-plan.md
 docs/atc-transkription-plan.md
 docs/onair-plan.md
+
+# Voice codec plug-ins and codec libraries (may be patented): never in the repository, wherever they land (docs/onair.md)
+onair-codec-*
+libmbe*
+*.so
+*.so.*
+*.dll
+*.dylib
