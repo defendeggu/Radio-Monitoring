@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+### Neu
+- **Sprachcodecs im OnAir-Container** ([onair.md](docs/onair.md#betriebsarten)): `ONAIR_CODEC_NOTICE` (z. B. `ambe2,ambe,imbe,ysf`) nimmt den Codec-Hinweis für die Plugins in `ONAIR_CODEC_DIR` an. Der Container übergibt die Liste bei jedem Start an `onair-server --accept-codec-notice`. Damit hat DMR, NXDN, dPMR, D-STAR, P25 und Yaesu Fusion Sprache. Die Plugins selbst bleiben ausserhalb des Repositorys; sie müssen auf Ubuntu 24.04 gebaut sein. Update: `docker compose build onair && docker compose up -d onair` (erst wenn keine SDR-Session läuft).
+
 ## [5.15.0] – 2026-12-15
 
 ### Neu

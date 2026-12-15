@@ -30,6 +30,7 @@ Danach steht die Seite **OnAir** unter *Empfang* in der Weboberfläche.
 | `ONAIR_BIND`, `ONAIR_PORT` | `127.0.0.1`, `8765` | OnAir-Seite über nginx; `0.0.0.0` nur in einem vertrauenswürdigen Netz (der Token geht unverschlüsselt) |
 | `ONAIR_PUBLIC_URL` | leer | Adresse der OnAir-Seite für den Link; leer = `http://<RadioMoni-Host>:ONAIR_PORT` |
 | `ONAIR_CODEC_DIR` | `./onair/codecs` | Ordner mit Sprachcodec-Plugins (siehe unten) |
+| `ONAIR_CODEC_NOTICE` | leer | Codec-Plugins, deren Hinweis du annimmst, z. B. `ambe2,ambe,imbe,ysf` oder `all`; ohne Annahme bleibt ein Plugin stumm (siehe unten) |
 | `ONAIR_SHARE_RTLTCP` | `false` | Rohsamples als rtl_tcp-Server für die Desktop-App von OnAir (siehe [Desktop-App](#desktop-app-von-onair)) |
 | `ONAIR_SHARE_BIND`, `ONAIR_SHARE_PORT` | `127.0.0.1`, `1234` | Adresse und Port dafür auf dem Host; rtl_tcp hat kein Passwort |
 | `ONAIR_DESKTOP_URL` | leer | Fernsteuerung der Desktop-App, z. B. `http://host.docker.internal:8767`; die App folgt dann jeder OnAir-Session (siehe [App folgt den Sessions](#app-folgt-den-sessions)). Leer = aus |
@@ -65,6 +66,22 @@ Bewusst nicht angeboten werden Modi für Behördennetze (TETRA, TETRAPOL), Mobil
 Getestet am HackRF One: ACARS (131,525–131,825 MHz, echte Meldungen mit Position) und APRS (144,800 MHz). Die übrigen Modi kommen von OnAir und sind dort zum Teil nur mit erzeugten Signalen geprüft.
 
 **Digitalfunk mit Sprache:** OnAir enthält keine patentierten Sprachcodecs. Rufe, Talkgroups und IDs gehen ohne. Für die Sprache braucht es Plugins, die du selbst baust oder beschaffst (OnAir: `docs/CODECS.md`, `tools/codec-builder/build-codecs.sh`). Sie kommen in `ONAIR_CODEC_DIR` und nie ins Repository. Verschlüsselte Rufe dekodiert OnAir nie.
+
+So kommen die Sprachcodecs in den Container:
+
+| Plugin | Für |
+|---|---|
+| `onair-codec-ambe2.so` | DMR, NXDN, dPMR |
+| `onair-codec-ambe.so` | D-STAR |
+| `onair-codec-imbe.so` | P25 Phase 1 |
+| `onair-codec-ysf.so` | Yaesu Fusion (nur V/D-Modus 2) |
+
+1. Die Plugins bauen. Grundlage sind OnAirs Wrapper `tools/codec-builder/onair_codec_wrapper.c` und mbelib-neo. Gebaut wird **auf Ubuntu 24.04** (z. B. in einem Wegwerf-Container `ubuntu:24.04`), denn das OnAir-Image hat glibc 2.39. Auf einem neueren System gebaute Plugins lädt der Container nicht.
+2. Die `.so`-Dateien nach `ONAIR_CODEC_DIR` kopieren (Standard `./onair/codecs`, von git ausgeschlossen).
+3. In `.env` den Hinweis annehmen: `ONAIR_CODEC_NOTICE=ambe2,ambe,imbe,ysf`. Die Codecs können patentiert sein; Bauen und Nutzen ist deine Verantwortung. Der Container übergibt die Liste bei jedem Start an `onair-server --accept-codec-notice`. Was in der Liste fehlt, gilt nicht mehr als angenommen.
+4. `docker compose build onair && docker compose up -d onair`. Vorher prüfen, dass keine SDR-Session läuft (`/api/sdr/status`).
+
+Fehlt ein Plugin oder ist sein Hinweis nicht angenommen, meldet die Betriebsart „codec not installed“. Rufe, Talkgroups und IDs kommen trotzdem.
 
 **Bilder** (Meteor, SSTV …): Ist ein Bild fertig, erscheint es in der Galerie der OnAir-Seite. Die Datei liegt im OnAir-Volume.
 
@@ -105,6 +122,7 @@ Hinweise:
 - RadioMoni stoppt die App nur, wenn es sie selbst gestartet hat.
 - Die App nummeriert die Betriebsarten anders als `onair-server` (ACARS ist dort 16, im Server 18). RadioMoni sucht die Betriebsart darum über Namen und Untermodus in der Liste der App; findet es keine, steht ein Hinweis im Log.
 - App und Container sollten dieselbe OnAir-Version haben (zurzeit 4.8), damit die Befehle passen.
+
 ## Kibana und Metriken
 
 - Index `radio-onair-*`. Felder: `event_type` (z. B. `acars.message`, `sonde.update`, `session.call`), `family`, `mode`, `ident`, `text` (eine lesbare Zeile), `fields` (alle Felder der Meldung, flattened), `position`, `altitude` und `frequency`.
@@ -153,6 +171,8 @@ The variables are listed in the German table above.
 
 Grouped: aviation, radiosondes, digital voice, satellites, maritime, LoRa/mesh, broadcast, sensors/pagers. Modes for public-safety networks (TETRA, TETRAPOL), mobile phone, Wi-Fi, DECT, Bluetooth and military HF are left out on purpose; `ONAIR_ALL_MODES=true` offers all of them (your responsibility). Tested on the HackRF One: ACARS and APRS. Digital voice audio needs codec plug-ins that you get yourself, in `ONAIR_CODEC_DIR`, never in the repository.
 
+**Voice codecs in the container:** build `onair-codec-ambe2` (DMR, NXDN, dPMR), `-ambe` (D-STAR), `-imbe` (P25 phase 1) and `-ysf` (Yaesu Fusion, V/D mode 2) from OnAir's `tools/codec-builder/onair_codec_wrapper.c` and mbelib-neo **on Ubuntu 24.04**. The image has glibc 2.39 and does not load plug-ins built on a newer system. Copy the `.so` files to `ONAIR_CODEC_DIR`. Accept their notice in `.env` with `ONAIR_CODEC_NOTICE=ambe2,ambe,imbe,ysf` (or `all`): the container passes it to `onair-server --accept-codec-notice` at every start, and an id left out is no longer accepted. The codecs may be patented; building and using them is your responsibility. Then run `docker compose build onair && docker compose up -d onair`, after checking that no SDR session is running.
+
 ### OnAir desktop app
 
 The OnAir page covers tuning, waterfall, listening and the main figures; the big per-mode screens (tables, maps, decoded text) are only in OnAir's desktop app. The app can use RadioMoni's receiver as a network radio: the container shares the raw samples as rtl_tcp and the app decodes itself.
@@ -164,6 +184,7 @@ The OnAir page covers tuning, waterfall, listening and the main figures; the big
 
 The app gets the samples at the rate and centre frequency of the running OnAir session (8-bit IQ). The SDR lock stays with RadioMoni; the app never opens the HackRF itself. What only the app decodes does not reach RadioMoni or Kibana. **rtl_tcp has no password:** whoever reaches the port gets the samples and can send rtl_tcp commands (frequency, gain). The port is therefore bound to `127.0.0.1` by default; use `0.0.0.0` only on a trusted network and never forward it to the internet.
 
+**The app follows the sessions.** With `ONAIR_DESKTOP_URL` (e.g. `http://host.docker.internal:8767`) and `ONAIR_DESKTOP_TOKEN`, RadioMoni sends every OnAir session's mode, centre frequency and sample rate to the app's remote API (the same `/api/v1` as `onair-server`), starts it on the rtl_tcp radio (`ONAIR_DESKTOP_RADIO`, default `rtl_tcp`) and stops it when the session ends. In the app, turn on the remote API with a token, on a port other than 8765 (taken by the OnAir page on the host), and allow requests from the Docker network. No gain is sent; a closed app only gives a log line. The app numbers its modes differently from `onair-server`, so RadioMoni looks the mode up by name and sub-mode in the app's own list. Keep the app on the same OnAir version as the container (4.8 for now).
 
 ### OnAir page, Kibana, alerts
 

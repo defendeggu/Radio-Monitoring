@@ -6,7 +6,14 @@
 # - rtl_tcp share only with ONAIR_SHARE_RTLTCP=true (raw samples for the OnAir desktop app; the
 #   port is reached through the nginx of the web interface, see docs/onair.md)
 # - other computers (radio-api, the nginx proxy) need the token
+# - speech codec plug-ins (in /codecs) only with their notice accepted in ONAIR_CODEC_NOTICE
+#   (e.g. ambe2,ambe,imbe,ysf); an id left out there is no longer accepted
 set -eu
+
+NOTICE=$(printf '%s' "${ONAIR_CODEC_NOTICE:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+case "$NOTICE" in
+  *[!a-z0-9,]*) echo "ONAIR_CODEC_NOTICE: codec ids separated by commas (e.g. ambe2,imbe), or all" >&2; exit 1 ;;
+esac
 
 case "$(printf '%s' "${ONAIR_SHARE_RTLTCP:-false}" | tr '[:upper:]' '[:lower:]')" in
   1|true|yes|on) SHARE=1 ;;
@@ -23,7 +30,7 @@ fi
 touch "$CONF"
 chmod 600 "$CONF"
 tmp=$(mktemp)
-grep -vE '^[[:space:]]*(port|lan|token|autostart|amp|share_rtltcp|share_port|web|web_relay|web_lan|device)[[:space:]]*=' "$CONF" > "$tmp" || true
+grep -vE '^[[:space:]]*(port|lan|token|autostart|amp|share_rtltcp|share_port|web|web_relay|web_lan|device|codec_notice_[a-z0-9]+)[[:space:]]*=' "$CONF" > "$tmp" || true
 cat >> "$tmp" <<EOF
 port=8765
 lan=1
@@ -51,4 +58,4 @@ cat > /data/integrations.json <<EOF
  "archive":{"enabled":false}}
 EOF
 
-exec onair-server --config "$CONF" "$@"
+exec onair-server --config "$CONF" ${NOTICE:+--accept-codec-notice "$NOTICE"} "$@"

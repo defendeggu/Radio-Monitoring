@@ -383,6 +383,8 @@ services:
       - ONAIR_TOKEN=${ONAIR_TOKEN:-}
       # raw samples as rtl_tcp for the OnAir desktop app (no password; docs/onair.md)
       - ONAIR_SHARE_RTLTCP=${ONAIR_SHARE_RTLTCP:-false}
+      # speech codec plug-ins whose notice you accept, e.g. ambe2,ambe,imbe,ysf (docs/onair.md)
+      - ONAIR_CODEC_NOTICE=${ONAIR_CODEC_NOTICE:-}
     networks: [onair]
     restart: unless-stopped
 
