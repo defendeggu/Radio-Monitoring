@@ -44,16 +44,16 @@ metricbeat.modules:
     - load
     - memory
     - network
-    - process
     - process_summary
     - filesystem
   enabled: true
   period: 30s
-  processes: ['.*']
   cpu.metrics: ["percentages", "normalized_percentages"]
   core.metrics: ["percentages"]
 
-# Process-level Metrics
+# Process-level Metrics: only the top 5 by CPU and by memory. `process` with `processes: ['.*']`
+# in the block above wrote one document per host process (~370) every 30 s: ~70 % of all
+# documents and ~3 GB a day.
 - module: system
   hostfs: "/hostfs"
   metricsets:

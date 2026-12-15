@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+### Behoben
+- **Metricbeat sammelte ~3 GB pro Tag statt ~100 MB**: Das Metricset `process` stand im ersten `system`-Block mit `processes: ['.*']`, aber ohne `include_top_n`. Damit schrieb es alle 30 s ein Dokument für jeden Prozess auf dem Host (~370), rund 70 % aller Dokumente. Prozesse kommen jetzt nur noch aus dem Block mit den Top 5 nach CPU und Speicher. Update: `git pull && docker restart radio-metricbeat`.
+
 ## [5.14.0] – 2026-12-14
 
 ### Neu
