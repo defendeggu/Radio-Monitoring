@@ -204,6 +204,12 @@ ONAIR_STORE_INSIGHTS: bool = _bool('ONAIR_STORE_INSIGHTS', True)
 # Address of the OnAir page (waterfall, Listen) behind the nginx proxy, for the link in the UI;
 # empty = http://<host of the RadioMoni page>:8765
 ONAIR_PUBLIC_URL: str = os.getenv('ONAIR_PUBLIC_URL', '').rstrip('/')
+# OnAir desktop app that follows the OnAir sessions (mode, frequency) on the rtl_tcp share:
+# address of its remote-control API, e.g. http://host.docker.internal:8767; empty = off.
+ONAIR_DESKTOP_URL: str = os.getenv('ONAIR_DESKTOP_URL', '').rstrip('/')
+ONAIR_DESKTOP_TOKEN: str = os.getenv('ONAIR_DESKTOP_TOKEN', '')
+# Name (part) of the rtl_tcp network radio in the app; the first rtl_tcp radio when none matches.
+ONAIR_DESKTOP_RADIO: str = os.getenv('ONAIR_DESKTOP_RADIO', '') or 'rtl_tcp'
 
 # --- aprs-stats (APRS statistics: trips, places, municipalities; compose profile "aprsstats") ----
 # Base URL of aprs-stats' API inside Docker; empty = the integration is off.

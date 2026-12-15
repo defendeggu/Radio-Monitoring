@@ -361,3 +361,108 @@ def test_metrics_passthrough(client, onair, monkeypatch):
     monkeypatch.setattr(config, 'ONAIR_URL', '')
     r = client.get('/metrics/onair')
     assert r.status_code == 200 and r.data == b''
+
+
+# ------------------------------------------------------------------ desktop app follows the session
+# the desktop app's own lists (OnAir 4.8): other family numbers than onair-server, the share as "native"
+APP_DEVICES = [{'index': 5, 'name': 'HackRF One (gFromRAM)', 'kind': 'hackrf', 'serial': 'RunningFromRAM'},
+               {'index': 6, 'name': 'rtl_tcp 127.0.0.1:1234 (network)', 'kind': 'native', 'serial': ''}]
+APP_MODES = [{'family': 5, 'name': 'FM', 'sub': None}, {'family': 9, 'name': 'DMR', 'sub': None},
+             {'family': 13, 'name': 'Radiosonde', 'sub': None}, {'family': 16, 'name': 'ACARS', 'sub': None},
+             {'family': 18, 'name': 'Inmarsat Aero', 'sub': None},
+             {'family': 23, 'name': 'POCSAG', 'sub': 'pocsag'}, {'family': 23, 'name': 'FLEX', 'sub': 'flex'},
+             {'family': 27, 'name': 'VDL2', 'sub': None}, {'family': 45, 'name': 'dPMR / PMR446', 'sub': None},
+             {'family': 620, 'name': 'CIS-36-50 / 50-50 (BEE)', 'sub': None},
+             {'family': 623, 'name': 'CIS-36 (MFSK)', 'sub': None}]
+SERVER_MODES = MODES + [{'family': 25, 'id': 'pager', 'name': 'Pagers', 'sub': None},
+                        {'family': 25, 'id': 'pocsag', 'name': 'POCSAG', 'sub': 'pocsag'},
+                        {'family': 26, 'id': 'vdl2', 'name': 'VDL Mode 2', 'sub': None}]
+
+
+@pytest.fixture
+def desktop_app(onair, monkeypatch):
+    """The OnAir desktop app: a second fake with an rtl_tcp network radio."""
+    from radiomoni.onair import desktop
+
+    class FakeApp(FakeOnAir):
+        def get(self, url, headers=None, timeout=None):
+            if url.endswith('/devices'):
+                self.calls.append(('GET', 'devices', None))
+                return FakeResponse(200, APP_DEVICES)
+            if url.endswith('/modes'):
+                self.calls.append(('GET', 'modes', None))
+                return FakeResponse(200, APP_MODES)
+            return super().get(url, headers, timeout)
+
+        def post(self, url, json=None, headers=None, timeout=None):
+            if url.endswith('/samplerate'):
+                self.calls.append(('POST', 'samplerate', json))
+                return FakeResponse(200, {'ok': True})
+            return super().post(url, json, headers, timeout)
+
+    app = FakeApp()
+    monkeypatch.setattr(config, 'ONAIR_DESKTOP_URL', 'http://host.docker.internal:8767')
+    monkeypatch.setattr(config, 'ONAIR_DESKTOP_TOKEN', 'test-token-0123456789')
+    monkeypatch.setattr(config, 'ONAIR_DESKTOP_RADIO', 'rtl_tcp')
+    real = OnAirClient
+
+    def make(base_url=None, token=None, timeout=8.0, session=None):
+        assert base_url == 'http://host.docker.internal:8767'
+        return real(base_url, token, timeout, app)
+    monkeypatch.setattr(desktop, 'OnAirClient', make)
+    return app
+
+
+def test_find_network_radio():
+    from radiomoni.onair.desktop import find_network_radio
+    assert find_network_radio(APP_DEVICES, 'rtl_tcp') == 6
+    assert find_network_radio(APP_DEVICES, '1234') == 6
+    assert find_network_radio(APP_DEVICES, 'other name') == 6        # first rtl_tcp radio
+    with pytest.raises(OnAirError, match='no rtl_tcp radio'):
+        find_network_radio(APP_DEVICES[:1], 'rtl_tcp')
+
+
+def test_app_mode_by_name_not_by_family_number():
+    from radiomoni.onair.desktop import app_mode
+
+    def srv(mode_id):
+        return next(m for m in SERVER_MODES if m['id'] == mode_id)
+    assert app_mode(srv('acars'), SERVER_MODES, APP_MODES) == {'family': 16}     # server 18 = app's Inmarsat
+    assert app_mode(srv('dmr'), SERVER_MODES, APP_MODES) == {'family': 9}
+    assert app_mode(srv('fm'), SERVER_MODES, APP_MODES) == {'family': 5}         # FM broadcast -> FM
+    assert app_mode(srv('vdl2'), SERVER_MODES, APP_MODES) == {'family': 27}      # VDL Mode 2 -> VDL2
+    assert app_mode(srv('pocsag'), SERVER_MODES, APP_MODES) == {'family': 23, 'sub': 'pocsag'}
+    assert app_mode(srv('pager'), SERVER_MODES, APP_MODES) == {'family': 23}     # group, by its sub-modes
+    assert app_mode({'name': 'dPMR', 'family': 99}, [], APP_MODES) == {'family': 45}
+    assert app_mode({'name': 'CIS-36', 'family': 99}, [], APP_MODES) == {'family': 623}
+    with pytest.raises(OnAirError, match='no mode like'):
+        app_mode({'name': 'TETRA', 'family': 48}, SERVER_MODES, APP_MODES)
+
+
+def test_desktop_app_follows_the_session(client, onair, desktop_app):
+    r = client.post('/onair/start', json={'mode': 'acars', 'frequency': 131_650_000, 'duration': 60})
+    assert r.status_code == 200, r.get_json()
+    assert _wait(lambda: desktop_app.running)
+    assert desktop_app.posted() == ['stop', 'mode', 'frequency', 'samplerate', 'start']
+    assert ('POST', 'mode', {'family': 16}) in desktop_app.calls
+    assert ('POST', 'frequency', {'hz': 131_650_000}) in desktop_app.calls
+    assert ('POST', 'samplerate', {'hz': 2_000_000}) in desktop_app.calls
+    assert ('POST', 'start', {'device': 6}) in desktop_app.calls
+    assert 'gain' not in desktop_app.posted()          # the radio is the container's
+    client.post('/onair/stop')
+    assert not desktop_app.running and not onair.running
+
+
+def test_session_runs_when_the_desktop_app_is_closed(client, onair, desktop_app, monkeypatch):
+    import requests
+    from radiomoni.session_store import session_manager
+
+    def closed(*a, **kw):
+        raise requests.ConnectionError('connection refused')
+    monkeypatch.setattr(desktop_app, 'post', closed)
+    sid = client.post('/onair/start', json={'mode': 'acars', 'duration': 60}).get_json()['session_id']
+    assert _wait(lambda: onair.running)
+    time.sleep(0.5)
+    assert session_manager.get_session(sid).status == 'running'
+    assert client.post('/onair/stop').get_json()['stopped'] == [sid]
+    assert not onair.running

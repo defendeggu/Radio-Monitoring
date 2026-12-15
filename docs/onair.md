@@ -32,6 +32,9 @@ Danach steht die Seite **OnAir** unter *Empfang* in der Weboberfläche.
 | `ONAIR_CODEC_DIR` | `./onair/codecs` | Ordner mit Sprachcodec-Plugins (siehe unten) |
 | `ONAIR_SHARE_RTLTCP` | `false` | Rohsamples als rtl_tcp-Server für die Desktop-App von OnAir (siehe [Desktop-App](#desktop-app-von-onair)) |
 | `ONAIR_SHARE_BIND`, `ONAIR_SHARE_PORT` | `127.0.0.1`, `1234` | Adresse und Port dafür auf dem Host; rtl_tcp hat kein Passwort |
+| `ONAIR_DESKTOP_URL` | leer | Fernsteuerung der Desktop-App, z. B. `http://host.docker.internal:8767`; die App folgt dann jeder OnAir-Session (siehe [App folgt den Sessions](#app-folgt-den-sessions)). Leer = aus |
+| `ONAIR_DESKTOP_TOKEN` | leer | Token der Fernsteuerung der App |
+| `ONAIR_DESKTOP_RADIO` | `rtl_tcp` | Name (Teil) des rtl_tcp-Radios in der App; passt keiner, das erste rtl_tcp-Radio |
 
 ## So arbeiten RadioMoni und OnAir zusammen
 
@@ -86,6 +89,22 @@ Hinweise:
 - **rtl_tcp hat kein Passwort.** Jeder, der den Port erreicht, bekommt die Samples und kann rtl_tcp-Befehle schicken (Frequenz, Verstärkung). Deshalb ist der Port standardmässig nur auf `127.0.0.1` offen; `0.0.0.0` nur in einem vertrauenswürdigen Netz, nie ins Internet weiterleiten.
 - Inhalte nicht öffentlicher Funkverbindungen darfst du auch über diesen Weg nicht weitergeben (siehe [Rechtliches](#rechtliches)).
 
+### App folgt den Sessions
+
+Startest du in RadioMoni eine OnAir-Session, kann die Desktop-App automatisch mitgehen: RadioMoni schickt ihr dieselbe Betriebsart, die Mittenfrequenz und die Abtastrate der Session und startet sie auf dem rtl_tcp-Radio. Endet die Session, stoppt RadioMoni auch die App. Die App hat dieselbe Fernsteuerung (`/api/v1`) wie `onair-server`.
+
+1. In der App die Fernsteuerung (Remote API) einschalten, mit Token. Port nicht 8765 (den belegt die OnAir-Seite auf dem Host), z. B. `8767`. Anfragen aus dem Docker-Netz zulassen (nicht nur von diesem Rechner); der Token schützt den Zugang.
+2. In der App das rtl_tcp-Radio angelegt lassen (siehe oben).
+3. In `.env`: `ONAIR_DESKTOP_URL=http://host.docker.internal:8767` und `ONAIR_DESKTOP_TOKEN=<Token der App>`. Läuft die App auf einem anderen Rechner, dessen Adresse statt `host.docker.internal`.
+4. `docker compose up -d radio-api` (vorher prüfen, dass keine SDR-Session läuft).
+
+Hinweise:
+
+- Die App bekommt keine Verstärkung: Das Radio gehört dem Container, die App liest nur seine Samples.
+- Ist die App zu oder antwortet nicht, steht nur ein Hinweis im Log; die Session läuft normal.
+- RadioMoni stoppt die App nur, wenn es sie selbst gestartet hat.
+- Die App nummeriert die Betriebsarten anders als `onair-server` (ACARS ist dort 16, im Server 18). RadioMoni sucht die Betriebsart darum über Namen und Untermodus in der Liste der App; findet es keine, steht ein Hinweis im Log.
+- App und Container sollten dieselbe OnAir-Version haben (zurzeit 4.8), damit die Befehle passen.
 ## Kibana und Metriken
 
 - Index `radio-onair-*`. Felder: `event_type` (z. B. `acars.message`, `sonde.update`, `session.call`), `family`, `mode`, `ident`, `text` (eine lesbare Zeile), `fields` (alle Felder der Meldung, flattened), `position`, `altitude` und `frequency`.
@@ -144,6 +163,7 @@ The OnAir page covers tuning, waterfall, listening and the main figures; the big
 4. Install the desktop app ([on-air.dev](https://on-air.dev/)) and add an rtl_tcp network radio: address of the RadioMoni computer, port `1234` (not 8765). SDR++ and SDR# work too.
 
 The app gets the samples at the rate and centre frequency of the running OnAir session (8-bit IQ). The SDR lock stays with RadioMoni; the app never opens the HackRF itself. What only the app decodes does not reach RadioMoni or Kibana. **rtl_tcp has no password:** whoever reaches the port gets the samples and can send rtl_tcp commands (frequency, gain). The port is therefore bound to `127.0.0.1` by default; use `0.0.0.0` only on a trusted network and never forward it to the internet.
+
 
 ### OnAir page, Kibana, alerts
 

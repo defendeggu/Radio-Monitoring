@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+### Neu
+- **Desktop-App von OnAir folgt den Sessions** ([onair.md](docs/onair.md#app-folgt-den-sessions)): Mit `ONAIR_DESKTOP_URL` und `ONAIR_DESKTOP_TOKEN` schickt RadioMoni Betriebsart, Frequenz und Abtastrate jeder OnAir-Session an die Fernsteuerung der Desktop-App und startet sie auf dem rtl_tcp-Radio; endet die Session, stoppt die App mit. Ist die App zu, läuft die Session normal weiter. Update: `docker compose build radio-api && docker compose up -d radio-api` (erst wenn keine SDR-Session läuft).
+
 ### Behoben
 - **Metricbeat sammelte ~3 GB pro Tag statt ~100 MB**: Das Metricset `process` stand im ersten `system`-Block mit `processes: ['.*']`, aber ohne `include_top_n`. Damit schrieb es alle 30 s ein Dokument für jeden Prozess auf dem Host (~370), rund 70 % aller Dokumente. Prozesse kommen jetzt nur noch aus dem Block mit den Top 5 nach CPU und Speicher. Update: `git pull && docker restart radio-metricbeat`.
 

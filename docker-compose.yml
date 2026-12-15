@@ -230,6 +230,9 @@ services:
       - ./config:/app/config:ro
       - onair-data:/onair-data:ro
     networks: [web, backend, onair, aprsstats]
+    # OnAir desktop app on this computer (ONAIR_DESKTOP_URL=http://host.docker.internal:8767)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # Contest skimmer: DX cluster for the N1MM+ bandmap (TCP) and N1MM+ broadcasts (UDP).
     # Nothing listens unless CLUSTER_ENABLED / N1MM_ENABLED; CONTEST_BIND=0.0.0.0 for a logger in the LAN.
     ports:
@@ -331,6 +334,10 @@ services:
       - ONAIR_ALL_MODES=${ONAIR_ALL_MODES:-false}
       - ONAIR_STORE_INSIGHTS=${ONAIR_STORE_INSIGHTS:-true}
       - ONAIR_PUBLIC_URL=${ONAIR_PUBLIC_URL:-}
+      # OnAir desktop app follows the OnAir sessions (empty = off)
+      - ONAIR_DESKTOP_URL=${ONAIR_DESKTOP_URL:-}
+      - ONAIR_DESKTOP_TOKEN=${ONAIR_DESKTOP_TOKEN:-}
+      - ONAIR_DESKTOP_RADIO=${ONAIR_DESKTOP_RADIO:-}
       # aprs-stats (profile "aprsstats"): empty APRSSTATS_URL = off
       - APRSSTATS_URL=${APRSSTATS_URL:-}
       - APRSSTATS_API_TOKEN=${APRSSTATS_API_TOKEN:-}

@@ -20,7 +20,7 @@ from typing import Any, Optional
 from radiomoni import alerts, config, devices, events, sdr_lock
 from radiomoni.decoders.streaming import BaseStreamingDecoder, SessionManager
 from radiomoni.devices import Device
-from radiomoni.onair import mapping
+from radiomoni.onair import desktop, mapping
 from radiomoni.onair.client import OnAirClient, OnAirError, find_device_index
 from radiomoni.sdr_hardware import SDRType
 
@@ -134,6 +134,7 @@ class OnAirSession(BaseStreamingDecoder):
     def _stream_worker_simple(self, session_manager: SessionManager) -> None:
         assert self.session is not None and self.device is not None
         started_receiver = False
+        follower: Optional[desktop.DesktopFollower] = None
         try:
             self.session.status = 'running'
             session_manager.save_session(self.session)
@@ -154,6 +155,9 @@ class OnAirSession(BaseStreamingDecoder):
                                                'onair_mode_name': self.mode.get('name')})
             logger.info(f"OnAir {self.mode.get('id')} on {self.device.label} at {self.frequency} Hz "
                         f"(session {self.session.session_id})")
+            if desktop.enabled():
+                follower = desktop.DesktopFollower(self.client)
+                follower.follow(self.mode, self.frequency, self.sample_rate)
             self._run(tail, session_manager)
         except Exception as e:
             logger.error(f"OnAir session failed: {e}", exc_info=not isinstance(e, OnAirError))
@@ -161,6 +165,8 @@ class OnAirSession(BaseStreamingDecoder):
             self.session.error = str(e)
             session_manager.save_session(self.session)
         finally:
+            if follower is not None:
+                follower.stop()
             if started_receiver:
                 self._stop_receiver()
             self._finish_session(session_manager)
