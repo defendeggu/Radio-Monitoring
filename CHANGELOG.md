@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unreleased]
 
+## [5.15.0] – 2026-12-15
+
 ### Neu
 - **Desktop-App von OnAir folgt den Sessions** ([onair.md](docs/onair.md#app-folgt-den-sessions)): Mit `ONAIR_DESKTOP_URL` und `ONAIR_DESKTOP_TOKEN` schickt RadioMoni Betriebsart, Frequenz und Abtastrate jeder OnAir-Session an die Fernsteuerung der Desktop-App und startet sie auf dem rtl_tcp-Radio; endet die Session, stoppt die App mit. Ist die App zu, läuft die Session normal weiter. Update: `docker compose build radio-api && docker compose up -d radio-api` (erst wenn keine SDR-Session läuft).
 
